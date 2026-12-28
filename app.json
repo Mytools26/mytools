@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "my-app",
+    "name": "ToolSync",
     "slug": "my-app",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -12,7 +12,8 @@
       "supportsTablet": true,
       "bundleIdentifier": "com.mytools.app",
       "infoPlist": {
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSCameraUsageDescription": "ToolSync uses the camera to scan and identify tools."
       }
     },
     "android": {
@@ -38,13 +39,19 @@
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 200,
           "resizeMode": "contain",
-          "backgroundColor": "#ffffff",
+          "backgroundColor": "#0D1933",
           "dark": {
-            "backgroundColor": "#000000"
+            "backgroundColor": "#0D1933"
           }
         }
       ],
-      "expo-font"
+      "expo-font",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "ToolSync uses the camera to scan and identify tools."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,
