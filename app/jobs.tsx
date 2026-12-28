@@ -3,11 +3,13 @@ import * as ImagePicker from "expo-image-picker";
 import { router } from "expo-router";
 import React, { useEffect, useState } from "react";
 import { Alert, Image, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { useTranslation } from "./i18n";
 
 type Job = { id: string; title: string; address: string; worker: string; notes: string; photos: string[]; comments: string[]; done: boolean; createdAt: string };
 const KEY = "toolsync-jobs-v1";
 
 export default function JobsScreen() {
+  const { t } = useTranslation();
   const [jobs, setJobs] = useState<Job[]>([]);
   const [title, setTitle] = useState("");
   const [address, setAddress] = useState("");
@@ -43,19 +45,19 @@ export default function JobsScreen() {
 
   return (
     <ScrollView style={styles.container} keyboardShouldPersistTaps="handled">
-      <TouchableOpacity onPress={() => router.back()}><Text style={styles.back}>‹ Back</Text></TouchableOpacity>
-      <Text style={styles.title}>Jobs</Text>
-      <Text style={styles.subtitle}>Where to go, what to do, photos and comments.</Text>
+      <TouchableOpacity onPress={() => router.back()}><Text style={styles.back}>‹ {t("back")}</Text></TouchableOpacity>
+      <Text style={styles.title}>{t("jobs")}</Text>
+      <Text style={styles.subtitle}>{t("jobsHint")}</Text>
 
       <View style={styles.card}>
-        <TextInput style={styles.input} placeholder="Job title" placeholderTextColor="#888" value={title} onChangeText={setTitle} />
-        <TextInput style={styles.input} placeholder="Address / location" placeholderTextColor="#888" value={address} onChangeText={setAddress} />
-        <TextInput style={styles.input} placeholder="Worker" placeholderTextColor="#888" value={worker} onChangeText={setWorker} />
-        <TextInput style={[styles.input, styles.notes]} placeholder="What to do" placeholderTextColor="#888" value={notes} onChangeText={setNotes} multiline />
+        <TextInput style={styles.input} placeholder={t("jobTitle")} placeholderTextColor="#888" value={title} onChangeText={setTitle} />
+        <TextInput style={styles.input} placeholder={t("jobAddress")} placeholderTextColor="#888" value={address} onChangeText={setAddress} />
+        <TextInput style={styles.input} placeholder={t("jobWorker")} placeholderTextColor="#888" value={worker} onChangeText={setWorker} />
+        <TextInput style={[styles.input, styles.notes]} placeholder={t("jobNotes")} placeholderTextColor="#888" value={notes} onChangeText={setNotes} multiline />
         <View style={styles.photoRow}>{photos.map((uri) => <Image key={uri} source={{ uri }} style={styles.photo} />)}</View>
-        <TouchableOpacity style={styles.secondary} onPress={() => addPhoto("camera")}><Text style={styles.secondaryText}>📷 Take photo</Text></TouchableOpacity>
-        <TouchableOpacity style={styles.secondary} onPress={() => addPhoto("library")}><Text style={styles.secondaryText}>🖼️ Add from gallery</Text></TouchableOpacity>
-        <TouchableOpacity style={styles.primary} onPress={createJob}><Text style={styles.primaryText}>Create job</Text></TouchableOpacity>
+        <TouchableOpacity style={styles.secondary} onPress={() => addPhoto("camera")}><Text style={styles.secondaryText}>📷 {t("takePhoto")}</Text></TouchableOpacity>
+        <TouchableOpacity style={styles.secondary} onPress={() => addPhoto("library")}><Text style={styles.secondaryText}>🖼️ {t("addGallery")}</Text></TouchableOpacity>
+        <TouchableOpacity style={styles.primary} onPress={createJob}><Text style={styles.primaryText}>{t("createJob")}</Text></TouchableOpacity>
       </View>
 
       {jobs.map((job) => (
@@ -67,10 +69,10 @@ export default function JobsScreen() {
           <View style={styles.photoRow}>{job.photos.map((uri) => <Image key={uri} source={{ uri }} style={styles.photo} />)}</View>
           {job.comments.map((c, i) => <Text key={i} style={styles.comment}>💬 {c}</Text>)}
           <View style={styles.commentRow}>
-            <TextInput style={styles.commentInput} placeholder="Comment" placeholderTextColor="#888" value={comment[job.id] || ""} onChangeText={(v) => setComment((c) => ({ ...c, [job.id]: v }))} />
-            <TouchableOpacity style={styles.send} onPress={() => addComment(job.id)}><Text style={styles.sendText}>Send</Text></TouchableOpacity>
+            <TextInput style={styles.commentInput} placeholder={t("comment")} placeholderTextColor="#888" value={comment[job.id] || ""} onChangeText={(v) => setComment((c) => ({ ...c, [job.id]: v }))} />
+            <TouchableOpacity style={styles.send} onPress={() => addComment(job.id)}><Text style={styles.sendText}>{t("send")}</Text></TouchableOpacity>
           </View>
-          <TouchableOpacity style={styles.secondary} onPress={() => persist(jobs.map((j) => j.id === job.id ? { ...j, done: !j.done } : j))}><Text style={styles.secondaryText}>{job.done ? "Reopen" : "Mark done"}</Text></TouchableOpacity>
+          <TouchableOpacity style={styles.secondary} onPress={() => persist(jobs.map((j) => j.id === job.id ? { ...j, done: !j.done } : j))}><Text style={styles.secondaryText}>{job.done ? t("reopen") : t("markDone")}</Text></TouchableOpacity>
         </View>
       ))}
       <View style={{ height: 60 }} />

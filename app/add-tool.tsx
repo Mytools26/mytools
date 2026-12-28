@@ -119,6 +119,7 @@ export default function AddToolScreen() {
   const [selectedTools, setSelectedTools] = useState<SelectedTools>({});
   const [saving, setSaving] = useState(false);
   const [toolSearch, setToolSearch] = useState("");
+  const [category, setCategory] = useState("All");
   const [customToolName, setCustomToolName] = useState("");
   const [customQuantity, setCustomQuantity] = useState("1");
   const [, forceUpdate] = useState(0);
@@ -148,21 +149,19 @@ export default function AddToolScreen() {
     return rows;
   }, [currentCatalog]);
 
+  const categories = useMemo(() => ["All", ...Object.keys(currentCatalog)], [currentCatalog]);
   const filteredCatalogTools = useMemo(() => {
     const query = toolSearch.trim().toLowerCase();
-
-    if (!query) return flatCatalogTools;
-
     return flatCatalogTools.filter((item) => {
-      return (
-        item.toolName.toLowerCase().includes(query) ||
-        item.sectionName.toLowerCase().includes(query)
-      );
+      const inCategory = category === "All" || item.sectionName === category;
+      const inSearch = !query || item.toolName.toLowerCase().includes(query) || item.sectionName.toLowerCase().includes(query);
+      return inCategory && inSearch;
     });
-  }, [flatCatalogTools, toolSearch]);
+  }, [flatCatalogTools, toolSearch, category]);
 
   const selectProfession = (selectedProfession: string) => {
     setProfession(selectedProfession);
+    setCategory("All");
 
     if (prefillToolName) {
       setSelectedTools({ [prefillToolName]: "1" });
@@ -537,6 +536,14 @@ export default function AddToolScreen() {
             </TouchableOpacity>
           </View>
 
+          <Text style={styles.label}>🗂️ {t("categories")}</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.categoryScroll}>
+            {categories.map((item) => (
+              <TouchableOpacity key={item} style={[styles.optionButton, category === item && styles.optionButtonActive, styles.categoryChip]} onPress={() => setCategory(item)}>
+                <Text style={[styles.optionText, category === item && styles.optionTextActive]}>{item === "All" ? t("all") : item}</Text>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
           <Text style={styles.label}>📦 Tools & Quantity</Text>
 
           {filteredCatalogTools.length === 0 ? (
@@ -620,7 +627,7 @@ export default function AddToolScreen() {
 
       <View style={{ height: 120 }} />
     </ScrollView>
-    {selectedCount>0 ? (<View style={styles.stickyBar}><Text style={styles.stickyText}>{selectedCount} selected</Text><TouchableOpacity style={[styles.stickyButton, saving && styles.disabledButton]} onPress={saveTools} disabled={saving}><Text style={styles.stickyButtonText}>{saving ? t("loading") : workerName.trim() ? "Assign" : "Save"}</Text></TouchableOpacity></View>) : null}
+    {selectedCount>0 ? (<View style={styles.stickyBar}><Text style={styles.stickyText}>{selectedCount} {t("selected")}</Text><TouchableOpacity style={[styles.stickyButton, saving && styles.disabledButton]} onPress={saveTools} disabled={saving}><Text style={styles.stickyButtonText}>{saving ? t("loading") : workerName.trim() ? t("assign") : t("save")}</Text></TouchableOpacity></View>) : null}
     </View>
   );
 }
@@ -683,6 +690,8 @@ const styles = StyleSheet.create({
     fontSize: 18,
     marginBottom: 18,
   },
+  categoryScroll: { marginBottom: 8 },
+  categoryChip: { marginRight: 10 },
   optionsWrap: {
     flexDirection: "row",
     flexWrap: "wrap",

@@ -37,7 +37,7 @@ export default function DashboardScreen() {
 
       <TouchableOpacity style={styles.mainButtonOrange} onPress={() => router.push("/jobs" as any)}>
         <Text style={styles.mainButtonIcon}>🧰</Text>
-        <Text style={styles.mainButtonText}>Jobs today</Text>
+        <Text style={styles.mainButtonText}>{t("jobsToday")}</Text>
       </TouchableOpacity>
       <View style={styles.mainActions}>
         <TouchableOpacity style={styles.mainButtonGreen} onPress={() => router.push("/add-tool")}>
@@ -73,7 +73,7 @@ export default function DashboardScreen() {
 
       <Text style={styles.sectionTitle}>{t("more")}</Text>
       <View style={styles.actionGrid}>
-        <TouchableOpacity style={styles.actionCard} onPress={() => router.push("/jobs" as any)}><Text style={styles.actionTitle}>🧰 Jobs</Text></TouchableOpacity>
+        <TouchableOpacity style={styles.actionCard} onPress={() => router.push("/jobs" as any)}><Text style={styles.actionTitle}>🧰 {t("jobs")}</Text></TouchableOpacity>
         <TouchableOpacity style={styles.actionCard} onPress={() => router.push("/warehouse")}><Text style={styles.actionTitle}>📦 {t("warehouse")}</Text></TouchableOpacity>
         <TouchableOpacity style={styles.actionCard} onPress={() => router.push("/scan")}><Text style={styles.actionTitle}>📷 {t("scan")}</Text></TouchableOpacity>
         <TouchableOpacity style={styles.actionCard} onPress={() => router.push("/history")}><Text style={styles.actionTitle}>📋 {t("history")}</Text></TouchableOpacity>

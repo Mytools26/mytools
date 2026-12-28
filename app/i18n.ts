@@ -38,7 +38,7 @@ export const translations = {
     companyNamePlaceholder: "Company Name (e.g. Elektro GmbH)",
     saved: "Saved", error: "Error", success: "Success",
     cancel: "Cancel", confirm: "Confirm", back: "Back",
-    language: "Language", selectLanguage: "Select Language",
+    language: "Language", selectLanguage: "Select Language", jobs: "Jobs", jobsToday: "Jobs today", jobTitle: "Job title", jobAddress: "Address / location", jobWorker: "Worker", jobNotes: "What to do", takePhoto: "Take photo", addGallery: "Add from gallery", createJob: "Create job", comment: "Comment", send: "Send", markDone: "Mark done", reopen: "Reopen", jobsHint: "Where to go, what to do, photos and comments.", categories: "Categories", all: "All", selected: "selected", save: "Save", assign: "Assign",
   },
   el: {
     appName: "ToolSync", appSubtitle: "Manage • Track • Control",
@@ -74,7 +74,7 @@ export const translations = {
     companyNamePlaceholder: "Όνομα εταιρείας",
     saved: "Αποθηκεύτηκε", error: "Σφάλμα", success: "Επιτυχία",
     cancel: "Ακύρωση", confirm: "Επιβεβαίωση", back: "Πίσω",
-    language: "Γλώσσα", selectLanguage: "Επιλογή Γλώσσας",
+    language: "Γλώσσα", selectLanguage: "Επιλογή Γλώσσας", jobs: "Δουλειές", jobsToday: "Δουλειές σήμερα", jobTitle: "Τίτλος δουλειάς", jobAddress: "Διεύθυνση / μέρος", jobWorker: "Εργάτης", jobNotes: "Τι πρέπει να κάνει", takePhoto: "Βγάλε φωτογραφία", addGallery: "Από gallery", createJob: "Δημιουργία δουλειάς", comment: "Σχόλιο", send: "Στείλε", markDone: "Έγινε", reopen: "Άνοιξε ξανά", jobsHint: "Πού πάει, τι κάνει, φωτογραφίες και σχόλια.", categories: "Κατηγορίες", all: "Όλα", selected: "επιλεγμένα", save: "Αποθήκευση", assign: "Ανάθεση",
   },
   de: {
     appName: "ToolSync", appSubtitle: "Manage • Track • Control",
@@ -110,7 +110,7 @@ export const translations = {
     companyNamePlaceholder: "Firmenname (z.B. Elektro GmbH)",
     saved: "Gespeichert", error: "Fehler", success: "Erfolg",
     cancel: "Abbrechen", confirm: "Bestätigen", back: "Zurück",
-    language: "Sprache", selectLanguage: "Sprache auswählen",
+    language: "Sprache", selectLanguage: "Sprache auswählen", jobs: "Aufträge", jobsToday: "Aufträge heute", jobTitle: "Auftragstitel", jobAddress: "Adresse / Ort", jobWorker: "Mitarbeiter", jobNotes: "Was zu tun ist", takePhoto: "Foto aufnehmen", addGallery: "Aus Galerie", createJob: "Auftrag erstellen", comment: "Kommentar", send: "Senden", markDone: "Erledigt", reopen: "Wieder öffnen", jobsHint: "Wohin, was zu tun ist, Fotos und Kommentare.", categories: "Kategorien", all: "Alle", selected: "ausgewählt", save: "Speichern", assign: "Zuweisen",
   },
 };
 
