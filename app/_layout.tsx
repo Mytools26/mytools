@@ -80,6 +80,7 @@ export default function RootLayout() {
         <Stack.Screen name="edit-tool" options={{ headerShown: false }} />
         <Stack.Screen name="worker-view" options={{ headerShown: false }} />
         <Stack.Screen name="paywall" options={{ headerShown: false }} />
+        <Stack.Screen name="jobs" options={{ headerShown: false }} />
       </Stack>
 
       {/* Redirect only from login/root, otherwise every navigation

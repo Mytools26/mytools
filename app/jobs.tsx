@@ -1,0 +1,100 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as ImagePicker from "expo-image-picker";
+import { router } from "expo-router";
+import React, { useEffect, useState } from "react";
+import { Alert, Image, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+
+type Job = { id: string; title: string; address: string; worker: string; notes: string; photos: string[]; comments: string[]; done: boolean; createdAt: string };
+const KEY = "toolsync-jobs-v1";
+
+export default function JobsScreen() {
+  const [jobs, setJobs] = useState<Job[]>([]);
+  const [title, setTitle] = useState("");
+  const [address, setAddress] = useState("");
+  const [worker, setWorker] = useState("");
+  const [notes, setNotes] = useState("");
+  const [photos, setPhotos] = useState<string[]>([]);
+  const [comment, setComment] = useState<Record<string,string>>({});
+
+  useEffect(() => { AsyncStorage.getItem(KEY).then((raw) => { if (raw) setJobs(JSON.parse(raw)); }); }, []);
+  const persist = async (next: Job[]) => { setJobs(next); await AsyncStorage.setItem(KEY, JSON.stringify(next)); };
+
+  const addPhoto = async () => {
+    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) { Alert.alert("Photos", "Photo permission is needed."); return; }
+    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ImagePicker.MediaTypeOptions.Images, quality: 0.7 });
+    if (!result.canceled && result.assets[0]?.uri) setPhotos((p) => [...p, result.assets[0].uri]);
+  };
+
+  const createJob = async () => {
+    if (!title.trim()) { Alert.alert("Job", "Write job title first."); return; }
+    const job: Job = { id: String(Date.now()), title: title.trim(), address: address.trim(), worker: worker.trim(), notes: notes.trim(), photos, comments: [], done: false, createdAt: new Date().toISOString() };
+    await persist([job, ...jobs]);
+    setTitle(""); setAddress(""); setWorker(""); setNotes(""); setPhotos([]);
+  };
+
+  const addComment = async (id: string) => {
+    const text = (comment[id] || "").trim(); if (!text) return;
+    await persist(jobs.map((j) => j.id === id ? { ...j, comments: [...j.comments, text] } : j));
+    setComment((c) => ({ ...c, [id]: "" }));
+  };
+
+  return (
+    <ScrollView style={styles.container} keyboardShouldPersistTaps="handled">
+      <TouchableOpacity onPress={() => router.back()}><Text style={styles.back}>‹ Back</Text></TouchableOpacity>
+      <Text style={styles.title}>Jobs</Text>
+      <Text style={styles.subtitle}>Where to go, what to do, photos and comments.</Text>
+
+      <View style={styles.card}>
+        <TextInput style={styles.input} placeholder="Job title" placeholderTextColor="#888" value={title} onChangeText={setTitle} />
+        <TextInput style={styles.input} placeholder="Address / location" placeholderTextColor="#888" value={address} onChangeText={setAddress} />
+        <TextInput style={styles.input} placeholder="Worker" placeholderTextColor="#888" value={worker} onChangeText={setWorker} />
+        <TextInput style={[styles.input, styles.notes]} placeholder="What to do" placeholderTextColor="#888" value={notes} onChangeText={setNotes} multiline />
+        <View style={styles.photoRow}>{photos.map((uri) => <Image key={uri} source={{ uri }} style={styles.photo} />)}</View>
+        <TouchableOpacity style={styles.secondary} onPress={addPhoto}><Text style={styles.secondaryText}>+ Add photo</Text></TouchableOpacity>
+        <TouchableOpacity style={styles.primary} onPress={createJob}><Text style={styles.primaryText}>Create job</Text></TouchableOpacity>
+      </View>
+
+      {jobs.map((job) => (
+        <View key={job.id} style={styles.card}>
+          <Text style={styles.jobTitle}>{job.done ? "✅ " : ""}{job.title}</Text>
+          {!!job.address && <Text style={styles.meta}>📍 {job.address}</Text>}
+          {!!job.worker && <Text style={styles.meta}>👷 {job.worker}</Text>}
+          {!!job.notes && <Text style={styles.notesText}>{job.notes}</Text>}
+          <View style={styles.photoRow}>{job.photos.map((uri) => <Image key={uri} source={{ uri }} style={styles.photo} />)}</View>
+          {job.comments.map((c, i) => <Text key={i} style={styles.comment}>💬 {c}</Text>)}
+          <View style={styles.commentRow}>
+            <TextInput style={styles.commentInput} placeholder="Comment" placeholderTextColor="#888" value={comment[job.id] || ""} onChangeText={(v) => setComment((c) => ({ ...c, [job.id]: v }))} />
+            <TouchableOpacity style={styles.send} onPress={() => addComment(job.id)}><Text style={styles.sendText}>Send</Text></TouchableOpacity>
+          </View>
+          <TouchableOpacity style={styles.secondary} onPress={() => persist(jobs.map((j) => j.id === job.id ? { ...j, done: !j.done } : j))}><Text style={styles.secondaryText}>{job.done ? "Reopen" : "Mark done"}</Text></TouchableOpacity>
+        </View>
+      ))}
+      <View style={{ height: 60 }} />
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: "#020b1f", padding: 20 },
+  back: { color: "#93c5fd", fontSize: 18, marginTop: 54, marginBottom: 10 },
+  title: { color: "white", fontSize: 38, fontWeight: "bold" },
+  subtitle: { color: "#9ca3af", fontSize: 16, marginBottom: 18, marginTop: 4 },
+  card: { backgroundColor: "#111c34", borderRadius: 20, padding: 16, marginBottom: 16, borderWidth: 1, borderColor: "#1f2937" },
+  input: { backgroundColor: "#020b1f", color: "white", padding: 15, borderRadius: 14, fontSize: 17, marginBottom: 12 },
+  notes: { minHeight: 80, textAlignVertical: "top" },
+  primary: { backgroundColor: "#ff6b00", padding: 17, borderRadius: 16, alignItems: "center", marginTop: 12 },
+  primaryText: { color: "white", fontSize: 19, fontWeight: "bold" },
+  secondary: { borderColor: "#374151", borderWidth: 1, padding: 14, borderRadius: 14, alignItems: "center", marginTop: 10 },
+  secondaryText: { color: "white", fontSize: 16, fontWeight: "bold" },
+  photoRow: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginVertical: 6 },
+  photo: { width: 86, height: 86, borderRadius: 14 },
+  jobTitle: { color: "white", fontSize: 24, fontWeight: "bold", marginBottom: 6 },
+  meta: { color: "#d1d5db", fontSize: 16, marginBottom: 4 },
+  notesText: { color: "white", fontSize: 16, marginVertical: 8 },
+  comment: { color: "#d1d5db", fontSize: 15, marginTop: 6 },
+  commentRow: { flexDirection: "row", gap: 10, marginTop: 12 },
+  commentInput: { flex: 1, backgroundColor: "#020b1f", color: "white", padding: 13, borderRadius: 12, fontSize: 16 },
+  send: { backgroundColor: "#2563eb", borderRadius: 12, paddingHorizontal: 18, justifyContent: "center" },
+  sendText: { color: "white", fontWeight: "bold" },
+});

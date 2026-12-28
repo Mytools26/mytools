@@ -463,7 +463,9 @@ export default function AddToolScreen() {
     );
   };
 
+  const selectedCount = Object.entries(selectedTools).filter(([,q])=>q && q!=="0").length;
   return (
+    <View style={styles.screen}>
     <ScrollView style={styles.container} keyboardShouldPersistTaps="handled">
       <Text style={styles.title}>{t("addAssignTools")}</Text>
 
@@ -616,13 +618,20 @@ export default function AddToolScreen() {
         <Text style={styles.backButtonText}>{t("back")}</Text>
       </TouchableOpacity>
 
-      <View style={{ height: 70 }} />
+      <View style={{ height: 120 }} />
     </ScrollView>
+    {selectedCount>0 ? (<View style={styles.stickyBar}><Text style={styles.stickyText}>{selectedCount} selected</Text><TouchableOpacity style={[styles.stickyButton, saving && styles.disabledButton]} onPress={saveTools} disabled={saving}><Text style={styles.stickyButtonText}>{saving ? t("loading") : workerName.trim() ? "Assign" : "Save"}</Text></TouchableOpacity></View>) : null}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  screen:{flex:1,backgroundColor:"#020b1f"},
   container: { flex: 1, backgroundColor: "#020b1f", padding: 20 },
+  stickyBar:{position:"absolute",left:16,right:16,bottom:24,backgroundColor:"#111c34",borderRadius:20,padding:14,flexDirection:"row",alignItems:"center",justifyContent:"space-between",borderWidth:1,borderColor:"#ff6b00"},
+  stickyText:{color:"white",fontSize:17,fontWeight:"bold"},
+  stickyButton:{backgroundColor:"#ff6b00",borderRadius:14,paddingVertical:13,paddingHorizontal:26},
+  stickyButtonText:{color:"white",fontSize:18,fontWeight:"bold"},
   title: {
     color: "white",
     fontSize: 38,

@@ -74,6 +74,7 @@ export default function DashboardScreen() {
 
       <Text style={styles.sectionTitle}>{t("more")}</Text>
       <View style={styles.actionGrid}>
+        <TouchableOpacity style={styles.actionCard} onPress={() => router.push("/jobs" as any)}><Text style={styles.actionTitle}>🧰 Jobs</Text></TouchableOpacity>
         <TouchableOpacity style={styles.actionCard} onPress={() => router.push("/warehouse")}><Text style={styles.actionTitle}>📦 {t("warehouse")}</Text></TouchableOpacity>
         <TouchableOpacity style={styles.actionCard} onPress={() => router.push("/scan")}><Text style={styles.actionTitle}>📷 {t("scan")}</Text></TouchableOpacity>
         <TouchableOpacity style={styles.actionCard} onPress={() => router.push("/history")}><Text style={styles.actionTitle}>📋 {t("history")}</Text></TouchableOpacity>
