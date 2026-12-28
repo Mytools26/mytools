@@ -4,6 +4,8 @@ import { router } from "expo-router";
 import React, { useEffect, useState } from "react";
 import { Alert, Image, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { useTranslation } from "./i18n";
+import { getCurrentCompanyId } from "./company";
+import { supabase } from "./supabase";
 
 type Job = { id: string; title: string; address: string; worker: string; notes: string; photos: string[]; comments: string[]; done: boolean; createdAt: string };
 const KEY = "toolsync-jobs-v1";
@@ -18,8 +20,30 @@ export default function JobsScreen() {
   const [photos, setPhotos] = useState<string[]>([]);
   const [comment, setComment] = useState<Record<string,string>>({});
 
-  useEffect(() => { AsyncStorage.getItem(KEY).then((raw) => { if (raw) setJobs(JSON.parse(raw)); }); }, []);
+  const loadJobs = async () => {
+    const raw = await AsyncStorage.getItem(KEY);
+    if (raw) setJobs(JSON.parse(raw));
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return;
+    const companyId = await getCurrentCompanyId(user.id);
+    if (!companyId) return;
+    const { data } = await supabase.from("jobs").select("*").eq("company_id", companyId).order("created_at", { ascending: false });
+    if (data) {
+      const cloudJobs = data.map((j: any) => ({ id: j.id, title: j.title, address: j.address || "", worker: j.worker || "", notes: j.notes || "", photos: j.photos || [], comments: j.comments || [], done: !!j.done, createdAt: j.created_at }));
+      setJobs(cloudJobs);
+      await AsyncStorage.setItem(KEY, JSON.stringify(cloudJobs));
+    }
+  };
+  useEffect(() => { loadJobs(); }, []);
   const persist = async (next: Job[]) => { setJobs(next); await AsyncStorage.setItem(KEY, JSON.stringify(next)); };
+  const cloudUpsert = async (job: Job) => {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return;
+    const companyId = await getCurrentCompanyId(user.id);
+    if (!companyId) return;
+    await supabase.from("jobs").upsert({ id: job.id.length > 20 ? job.id : undefined, company_id: companyId, created_by: user.id, title: job.title, address: job.address, worker: job.worker, notes: job.notes, photos: job.photos, comments: job.comments, done: job.done, updated_at: new Date().toISOString() });
+    loadJobs();
+  };
 
   const addPhoto = async (source: "camera" | "library") => {
     const perm = source === "camera" ? await ImagePicker.requestCameraPermissionsAsync() : await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -33,13 +57,13 @@ export default function JobsScreen() {
   const createJob = async () => {
     if (!title.trim()) { Alert.alert("Job", "Write job title first."); return; }
     const job: Job = { id: String(Date.now()), title: title.trim(), address: address.trim(), worker: worker.trim(), notes: notes.trim(), photos, comments: [], done: false, createdAt: new Date().toISOString() };
-    await persist([job, ...jobs]);
+    await persist([job, ...jobs]); await cloudUpsert(job);
     setTitle(""); setAddress(""); setWorker(""); setNotes(""); setPhotos([]);
   };
 
   const addComment = async (id: string) => {
     const text = (comment[id] || "").trim(); if (!text) return;
-    await persist(jobs.map((j) => j.id === id ? { ...j, comments: [...j.comments, text] } : j));
+    const next = jobs.map((j) => j.id === id ? { ...j, comments: [...j.comments, text] } : j); await persist(next); const changed = next.find((j) => j.id === id); if (changed) await cloudUpsert(changed);
     setComment((c) => ({ ...c, [id]: "" }));
   };
 
@@ -72,7 +96,7 @@ export default function JobsScreen() {
             <TextInput style={styles.commentInput} placeholder={t("comment")} placeholderTextColor="#888" value={comment[job.id] || ""} onChangeText={(v) => setComment((c) => ({ ...c, [job.id]: v }))} />
             <TouchableOpacity style={styles.send} onPress={() => addComment(job.id)}><Text style={styles.sendText}>{t("send")}</Text></TouchableOpacity>
           </View>
-          <TouchableOpacity style={styles.secondary} onPress={() => persist(jobs.map((j) => j.id === job.id ? { ...j, done: !j.done } : j))}><Text style={styles.secondaryText}>{job.done ? t("reopen") : t("markDone")}</Text></TouchableOpacity>
+          <TouchableOpacity style={styles.secondary} onPress={async () => { const next = jobs.map((j) => j.id === job.id ? { ...j, done: !j.done } : j); await persist(next); const changed = next.find((j) => j.id === job.id); if (changed) await cloudUpsert(changed); }}><Text style={styles.secondaryText}>{job.done ? t("reopen") : t("markDone")}</Text></TouchableOpacity>
         </View>
       ))}
       <View style={{ height: 60 }} />
