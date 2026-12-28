@@ -86,7 +86,7 @@ Deno.serve(async (req) => {
         "anthropic-version": "2023-06-01",
       },
       body: JSON.stringify({
-        model: Deno.env.get("ANTHROPIC_MODEL") || "claude-sonnet-4-5-20250929",
+        model: Deno.env.get("ANTHROPIC_MODEL") || "claude-3-5-sonnet-20241022",
         max_tokens: 300,
         messages: [
           {
@@ -111,7 +111,7 @@ Deno.serve(async (req) => {
 
     if (!response.ok) {
       return Response.json(
-        { error: "AI provider request failed" },
+        { error: "AI provider request failed", providerStatus: response.status, providerError: data?.error?.message || data?.error?.type || "unknown" },
         { status: 502, headers: corsHeaders },
       );
     }

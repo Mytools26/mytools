@@ -54,9 +54,25 @@ export default function JobsScreen() {
     if (!result.canceled && result.assets[0]?.uri) setPhotos((p) => [...p, result.assets[0].uri]);
   };
 
+  const uploadPhotos = async (uris: string[]) => {
+    const { data: { user } } = await supabase.auth.getUser(); if (!user) return uris;
+    const companyId = await getCurrentCompanyId(user.id); if (!companyId) return uris;
+    const out: string[] = [];
+    for (const uri of uris) {
+      if (uri.startsWith("http")) { out.push(uri); continue; }
+      try {
+        const res = await fetch(uri); const blob = await res.blob();
+        const path = `${companyId}/${Date.now()}-${Math.random().toString(36).slice(2)}.jpg`;
+        const { error } = await supabase.storage.from("job-photos").upload(path, blob, { contentType: "image/jpeg" });
+        if (error) { out.push(uri); continue; }
+        const { data } = supabase.storage.from("job-photos").getPublicUrl(path); out.push(data.publicUrl);
+      } catch { out.push(uri); }
+    }
+    return out;
+  };
   const createJob = async () => {
     if (!title.trim()) { Alert.alert("Job", "Write job title first."); return; }
-    const job: Job = { id: String(Date.now()), title: title.trim(), address: address.trim(), worker: worker.trim(), notes: notes.trim(), photos, comments: [], done: false, createdAt: new Date().toISOString() };
+    const job: Job = { id: String(Date.now()), title: title.trim(), address: address.trim(), worker: worker.trim(), notes: notes.trim(), photos: await uploadPhotos(photos), comments: [], done: false, createdAt: new Date().toISOString() };
     await persist([job, ...jobs]); await cloudUpsert(job);
     setTitle(""); setAddress(""); setWorker(""); setNotes(""); setPhotos([]);
   };
