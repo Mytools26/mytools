@@ -153,7 +153,7 @@ export default function WarehouseScreen() {
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 18 }}>
           {professions.map((item) => (
             <TouchableOpacity key={item} style={[styles.professionButton, profession === item && styles.professionButtonActive]} onPress={() => { setProfession(item); setSearch(""); setCategory("All"); }}>
-              <Text style={[styles.professionText, profession === item && styles.professionTextActive]}>{item}</Text>
+              <Text style={[styles.professionText, profession === item && styles.professionTextActive]}>{displayCategory(item, language)}</Text>
             </TouchableOpacity>
           ))}
         </ScrollView>

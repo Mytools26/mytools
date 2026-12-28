@@ -429,7 +429,7 @@ export default function AddToolScreen() {
           onPress={() => setSelected(item)}
         >
           <Text style={[styles.optionText, selected === item && styles.optionTextActive]}>
-            {item}
+            {displayCategory(item, language)}
           </Text>
         </TouchableOpacity>
       ))}
