@@ -13,6 +13,8 @@ import {
 
 import { useToolStore } from "../toolStore";
 import { loadLanguage, t } from "./i18n";
+import { getCurrentCompanyId } from "./company";
+import { cloudInsertHistoryLog } from "./cloudSync";
 import { supabase } from "./supabase";
 import toolCatalog from "./toolCatalog";
 
@@ -107,6 +109,7 @@ export default function AddToolScreen() {
   const prefillCategory = String(params.prefillCategory || "");
 
   const addTool = useToolStore((state) => state.addTool);
+  const setTools = useToolStore((state) => state.setTools);
   const tools = useToolStore((state) => state.tools || []);
   const warehouseStock = useToolStore((state) => state.warehouseStock || {});
 
@@ -274,33 +277,80 @@ export default function AddToolScreen() {
       }));
 
       if (user) {
-        const cloudTools = localTools.map((tool) => ({
-          user_id: user.id,
-          name: tool.name,
-          profession: tool.profession,
-          category: tool.category,
-          brand: tool.brand,
-          quantity: tool.quantity,
-          location: tool.location,
-          holder: tool.holder,
-          status: tool.status,
-          borrowed_by: tool.borrowedBy,
-          return_date: null,
-          notes: tool.notes,
-          image: tool.image,
-        }));
+        const companyId = await getCurrentCompanyId(user.id);
+        const normalize = (value?: string) => String(value || "").trim().toLowerCase();
+        const sameTool = (a: any, b: any) =>
+          normalize(a.name) === normalize(b.name) &&
+          normalize(a.profession) === normalize(b.profession) &&
+          normalize(a.category) === normalize(b.category) &&
+          normalize(a.brand) === normalize(b.brand) &&
+          normalize(a.location) === normalize(b.location) &&
+          normalize(a.holder) === normalize(b.holder) &&
+          normalize(a.borrowed_by ?? a.borrowedBy) === normalize(b.borrowedBy) &&
+          normalize(a.status) === normalize(b.status);
 
-        const { data: insertedTools, error: insertError } = await supabase
-          .from("tools")
-          .insert(cloudTools)
-          .select("*");
-
-        if (insertError) {
-          Alert.alert(t("error"), insertError.message);
+        // Load existing cloud tools so duplicates merge in Supabase too,
+        // not only in the local store (otherwise duplicates return on reload).
+        let existingQuery = supabase.from("tools").select("*");
+        existingQuery = companyId
+          ? existingQuery.eq("company_id", companyId)
+          : existingQuery.eq("user_id", user.id);
+        const { data: existingTools, error: existingError } = await existingQuery;
+        if (existingError) {
+          Alert.alert(t("error"), existingError.message);
           return;
         }
 
-        const toolsWithCloudIds = (insertedTools || []).map((item: any) => ({
+        const savedRows: any[] = [];
+        for (const tool of localTools) {
+          const existing = (existingTools || []).find((item: any) => sameTool(item, tool));
+          const quantity = Math.max(Math.trunc(Number(tool.quantity) || 0), 1);
+
+          if (existing) {
+            const mergedQuantity = String((Number(existing.quantity) || 0) + quantity);
+            const { data: updated, error: updateError } = await supabase
+              .from("tools")
+              .update({ quantity: mergedQuantity })
+              .eq("id", existing.id)
+              .select("*")
+              .single();
+            if (updateError) {
+              Alert.alert(t("error"), updateError.message);
+              return;
+            }
+            savedRows.push(updated);
+            existing.quantity = mergedQuantity;
+          } else {
+            const { data: inserted, error: insertError } = await supabase
+              .from("tools")
+              .insert({
+                user_id: user.id,
+                company_id: companyId,
+                name: tool.name,
+                profession: tool.profession,
+                category: tool.category,
+                brand: tool.brand,
+                quantity: String(quantity),
+                location: tool.location,
+                holder: tool.holder,
+                status: tool.status,
+                borrowed_by: tool.borrowedBy,
+                return_date: null,
+                notes: tool.notes,
+                image: tool.image,
+              })
+              .select("*")
+              .single();
+            if (insertError) {
+              Alert.alert(t("error"), insertError.message);
+              return;
+            }
+            savedRows.push(inserted);
+            existingTools?.push(inserted);
+          }
+        }
+
+        const toolsWithCloudIds = savedRows.map((item: any) => ({
           id: item.id,
           name: item.name || "",
           profession: item.profession || "",
@@ -316,7 +366,29 @@ export default function AddToolScreen() {
           image: item.image || "tool",
         }));
 
-        toolsWithCloudIds.forEach((tool) => addTool(tool));
+        // Cloud rows already contain the merged quantity; replace by id
+        // instead of addTool(), which would add the quantity a second time.
+        // Cloud history for the demo/audit trail (best-effort; local
+        // history is created by the store for local-only saves).
+        for (const tool of localTools) {
+          await cloudInsertHistoryLog({
+            type: assignedWorker ? "ASSIGN" : "ADD",
+            toolName: tool.name,
+            quantity: String(tool.quantity),
+            workerName: assignedWorker,
+            location: tool.location,
+            message: assignedWorker
+              ? `${tool.name} x${tool.quantity} assigned to ${assignedWorker}`
+              : `${tool.name} x${tool.quantity} added to inventory`,
+          });
+        }
+
+        const keptTools = tools.filter(
+          (tool) => !toolsWithCloudIds.some((saved) => saved.id !== tool.id && sameTool(tool, saved))
+        );
+        const byId = new Map(keptTools.map((tool) => [tool.id, tool]));
+        toolsWithCloudIds.forEach((tool) => byId.set(tool.id, tool));
+        setTools(Array.from(byId.values()));
       } else {
         localTools.forEach((tool) => addTool(tool));
       }

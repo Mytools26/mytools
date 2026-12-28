@@ -11,7 +11,7 @@ import {
 
 import { useToolStore } from "../../toolStore";
 import { useTranslation } from "../i18n";
-import { exportPdf } from "../utils/pdf";
+import { escapeHtml, exportPdf } from "../utils/pdf";
 
 export default function DashboardScreen() {
   const tools = useToolStore((state) => state.tools || []);
@@ -25,8 +25,8 @@ export default function DashboardScreen() {
   const lowStockTools = tools.filter((tool) => Number(tool.quantity || 0) > 0 && Number(tool.quantity || 0) <= 2);
 
   const exportCompanyPdf = async () => {
-    const assignedRows = tools.map((tool, index) => `<tr><td>${index + 1}</td><td>${tool.name}</td><td>${tool.quantity || "0"}</td><td>${tool.status || ""}</td><td>${tool.borrowedBy || tool.holder || "Storage"}</td><td>${tool.location || ""}</td></tr>`).join("");
-    const html = `<html><body style="font-family: Arial; padding: 24px;"><h1>${t("appName")} - Company Report</h1><p><strong>Date:</strong> ${new Date().toLocaleString()}</p><h2>Summary</h2><table style="width:100%; border-collapse:collapse;"><tr><td><strong>${t("items")}</strong></td><td>${totalTools}</td></tr><tr><td><strong>${t("inUse")}</strong></td><td>${borrowedTools}</td></tr><tr><td><strong>${t("available")}</strong></td><td>${availableTools}</td></tr><tr><td><strong>${t("workers")}</strong></td><td>${workers}</td></tr></table></body></html>`;
+    const assignedRows = tools.map((tool, index) => `<tr><td>${index + 1}</td><td>${escapeHtml(tool.name)}</td><td>${escapeHtml(tool.quantity || "0")}</td><td>${escapeHtml(tool.status || "")}</td><td>${escapeHtml(tool.borrowedBy || tool.holder || "Storage")}</td><td>${escapeHtml(tool.location || "")}</td></tr>`).join("");
+    const html = `<html><body style="font-family: Arial; padding: 24px;"><h1>${escapeHtml(t("appName"))} - Company Report</h1><p><strong>Date:</strong> ${escapeHtml(new Date().toLocaleString())}</p><h2>Summary</h2><table style="width:100%; border-collapse:collapse;"><tr><td><strong>${escapeHtml(t("items"))}</strong></td><td>${totalTools}</td></tr><tr><td><strong>${escapeHtml(t("inUse"))}</strong></td><td>${borrowedTools}</td></tr><tr><td><strong>${escapeHtml(t("available"))}</strong></td><td>${availableTools}</td></tr><tr><td><strong>${escapeHtml(t("workers"))}</strong></td><td>${workers}</td></tr></table><h2>Tools</h2><table style="width:100%; border-collapse:collapse;" border="1"><tr><th>#</th><th>Tool</th><th>Qty</th><th>Status</th><th>Holder</th><th>Location</th></tr>${assignedRows}</table></body></html>`;
     await exportPdf(html);
   };
 

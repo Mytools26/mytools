@@ -4,7 +4,7 @@ import {
   ThemeProvider,
 } from "@react-navigation/native";
 
-import { Redirect, Stack } from "expo-router";
+import { Redirect, Stack, useSegments } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, View } from "react-native";
@@ -18,6 +18,7 @@ export default function RootLayout() {
   const [checking, setChecking] = useState(true);
   const [loggedIn, setLoggedIn] = useState(false);
   const [role, setRole] = useState<"manager" | "worker" | null>(null);
+  const segments = useSegments();
 
   const checkRoleAndSession = async (userId: string) => {
     try {
@@ -25,15 +26,12 @@ export default function RootLayout() {
         .from("company_members")
         .select("role")
         .eq("user_id", userId)
-        .single();
+        .maybeSingle();
 
-      if (data?.role === "worker") {
-        setRole("worker");
-      } else {
-        setRole("manager");
-      }
+      // No membership row must not silently grant manager UI.
+      setRole(data?.role === "worker" ? "worker" : data?.role === "manager" ? "manager" : null);
     } catch {
-      setRole("manager");
+      setRole(null);
     }
   };
 
@@ -81,17 +79,20 @@ export default function RootLayout() {
         <Stack.Screen name="add-tool" options={{ headerShown: false }} />
         <Stack.Screen name="edit-tool" options={{ headerShown: false }} />
         <Stack.Screen name="worker-view" options={{ headerShown: false }} />
+        <Stack.Screen name="paywall" options={{ headerShown: false }} />
       </Stack>
 
-      {loggedIn ? (
+      {/* Redirect only from login/root, otherwise every navigation
+          would bounce back to dashboard/login. */}
+      {!loggedIn && segments[0] !== "login" ? (
+        <Redirect href="/login" />
+      ) : loggedIn && (!segments[0] || segments[0] === "login") ? (
         role === "worker" ? (
           <Redirect href="/worker-view" />
         ) : (
           <Redirect href="/(tabs)/dashboard" />
         )
-      ) : (
-        <Redirect href="/login" />
-      )}
+      ) : null}
 
       <StatusBar style="auto" />
     </ThemeProvider>

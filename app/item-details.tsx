@@ -12,6 +12,7 @@ import {
 } from "react-native";
 
 import { useToolStore } from "../toolStore";
+import { cloudAssignTool, cloudDeleteTool, cloudReturnTool, cloudUpdateToolQuantity } from "./cloudSync";
 
 const getStatusColor = (status?: string) => {
   switch (status) {
@@ -95,7 +96,9 @@ export default function ItemDetailsScreen() {
     selectedTool.quantity || 0
   );
 
-  const handleSaveQuantity = () => {
+  const handleSaveQuantity = async () => {
+    const ok = await cloudUpdateToolQuantity(realId, quantity);
+    if (!ok) { Alert.alert("Error", "Cloud update failed."); return; }
     updateTool(realId, {
       ...selectedTool,
       id: realId,
@@ -108,7 +111,7 @@ export default function ItemDetailsScreen() {
     );
   };
 
-  const handleAssign = () => {
+  const handleAssign = async () => {
     if (!workerName.trim()) {
       Alert.alert(
         "Error",
@@ -137,6 +140,9 @@ export default function ItemDetailsScreen() {
 
       return;
     }
+
+    const ok = await cloudAssignTool(realId, workerName.trim(), qty, selectedTool.location);
+    if (!ok) { Alert.alert("Error", "Cloud update failed. Tool was not assigned."); return; }
 
     assignTool(
       realId,
@@ -185,7 +191,9 @@ export default function ItemDetailsScreen() {
         {
           text: "Return",
 
-          onPress: () => {
+          onPress: async () => {
+            const ok = await cloudReturnTool(realId, qty);
+            if (!ok) { Alert.alert("Error", "Cloud update failed. Tool was not returned."); return; }
             returnTool(realId, qty);
 
             router.replace("/(tabs)");
@@ -209,7 +217,9 @@ export default function ItemDetailsScreen() {
           text: "Delete",
           style: "destructive",
 
-          onPress: () => {
+          onPress: async () => {
+            const ok = await cloudDeleteTool(realId);
+            if (!ok) { Alert.alert("Error", "Cloud delete failed."); return; }
             deleteTool(realId);
 
             router.replace("/(tabs)");

@@ -13,6 +13,7 @@ import {
 } from "react-native";
 
 import { useToolStore } from "../toolStore";
+import { supabase } from "./supabase";
 
 const getToolEmoji = (toolName: string) => {
   const name = String(toolName || "").toLowerCase();
@@ -212,16 +213,6 @@ export default function ScanScreen() {
     try {
       if (!cameraRef.current) return;
 
-      const apiKey = process.env.EXPO_PUBLIC_CLAUDE_KEY;
-
-      if (!apiKey) {
-        Alert.alert(
-          "Missing API key",
-          "EXPO_PUBLIC_CLAUDE_KEY is missing. Check your .env file and restart Expo with: npx expo start -c"
-        );
-        return;
-      }
-
       setLoading(true);
       setResult(null);
       setAiResponse("");
@@ -237,62 +228,31 @@ export default function ScanScreen() {
         return;
       }
 
-      const response = await fetch("https://api.anthropic.com/v1/messages", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-api-key": apiKey,
-          "anthropic-version": "2023-06-01",
-        },
-        body: JSON.stringify({
-          model: "claude-sonnet-4-5-20250929",
-          max_tokens: 300,
-          messages: [
-            {
-              role: "user",
-              content: [
-                {
-                  type: "image",
-                  source: {
-                    type: "base64",
-                    media_type: "image/jpeg",
-                    data: photo.base64,
-                  },
-                },
-                {
-                  type: "text",
-                  text:
-                    'Identify the main hand tool, construction tool, electrical tool, or workshop tool in this image. Return ONLY valid JSON. No markdown. No explanation. Use this exact shape: {"name":"Voltage Tester","category":"MeasuringTools","keyword":"tester","icon":"📟","confidence":"high"} Valid categories: PowerTools, Screwdrivers, MeasuringTools, BatteriesChargers, CableTools, SafetyEquipment, Lighting, HandTools, General. Important: a voltage tester, phase tester, neon tester, electrical tester, or test screwdriver must be identified as Voltage Tester, not Screwdriver, Highlighter, Marker, or Pen. Screwdriver only means a normal screwdriver used mainly for screws. Common outputs: Drill, Screwdriver, Voltage Tester, Multimeter, Battery, Grinder, Saw, Ladder, Work Light, Wrench, Pliers, Hammer, Tape Measure, Cutter Knife, Cable Cutter, Safety Helmet, Safety Gloves. Valid keywords: drill, screwdriver, tester, multimeter, battery, grinder, saw, ladder, light, wrench, pliers, hammer, tape, cutter, cable, helmet, gloves. If unsure, still make the best guess and use confidence "low".',
-                },
-              ],
-            },
-          ],
-        }),
+      // SECURITY: the Anthropic key must never ship in the mobile app
+      // (EXPO_PUBLIC_* values are embedded in the bundle and extractable).
+      // The scan goes through the Supabase Edge Function "scan-tool",
+      // which holds ANTHROPIC_API_KEY as a server secret and requires auth.
+      const { data, error } = await supabase.functions.invoke("scan-tool", {
+        body: { imageBase64: photo.base64, mediaType: "image/jpeg" },
       });
 
-      const data = await response.json();
-
-      console.log("CLAUDE RAW RESPONSE:", JSON.stringify(data, null, 2));
-
-      if (!response.ok) {
+      if (error) {
         Alert.alert(
-          "Claude API error",
-          data?.error?.message || `Request failed with status ${response.status}`
+          "AI scanner not available",
+          "The secure scanner backend is not deployed yet, or the request failed. Please try again later."
         );
         return;
       }
 
-      const text = data?.content?.[0]?.text || "";
+      const text = typeof data?.text === "string" ? data.text : "";
       setAiResponse(text);
 
-      console.log("CLAUDE TEXT:", text);
-
-      const parsed = safeJsonParse(text);
+      const parsed = data?.result || safeJsonParse(text);
 
       if (!parsed?.name) {
         Alert.alert(
           "Could not read AI response",
-          "Claude responded, but the app could not parse the result. Check the terminal logs."
+          "The scanner responded, but the app could not parse the result."
         );
         return;
       }
@@ -300,7 +260,7 @@ export default function ScanScreen() {
       const finalResult = normalizeDetectedTool(parsed);
       setResult(finalResult);
     } catch (error) {
-      console.log("SCAN ERROR:", error);
+      console.error("SCAN ERROR:", error instanceof Error ? error.message : "unknown");
       Alert.alert("Error", "Failed to scan. Check terminal logs.");
     } finally {
       setLoading(false);

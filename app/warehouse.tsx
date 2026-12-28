@@ -71,7 +71,9 @@ export default function WarehouseScreen() {
   }, []);
 
   const loadWarehouseStock = async () => {
-    const { data, error } = await supabase.from("warehouse_stock").select("*");
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return;
+    const { data, error } = await supabase.from("warehouse_stock").select("*").eq("user_id", user.id);
     if (error) { console.log("Warehouse load error:", error.message); return; }
     if (!data) return;
     data.forEach((item: any) => { setWarehouseQuantity(item.tool_name, String(item.quantity ?? 0)); });
@@ -113,7 +115,9 @@ export default function WarehouseScreen() {
   const saveQuantity = async (toolName: string) => {
     const value = String(getWarehouseTotal(toolName));
     setWarehouseQuantity(toolName, value);
-    const { error } = await supabase.from("warehouse_stock").upsert({ tool_name: toolName, quantity: Number(value) }, { onConflict: "tool_name" });
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) { Alert.alert(t("error"), "Please login first."); return; }
+    const { error } = await supabase.from("warehouse_stock").upsert({ user_id: user.id, tool_name: toolName, quantity: Number(value) }, { onConflict: "user_id,tool_name" });
     if (error) { Alert.alert(t("error"), error.message); return; }
     Alert.alert(t("saved"), `${toolName} stock updated`);
   };
@@ -127,7 +131,9 @@ export default function WarehouseScreen() {
       addCustomTool({ id: `${Date.now()}-${toolName}`, name: toolName, profession, category: guessCategory(toolName), image: getAutoImage(toolName) });
     }
     setWarehouseQuantity(toolName, quantity.trim());
-    const { error } = await supabase.from("warehouse_stock").upsert({ tool_name: toolName, quantity: Number(quantity.trim()) }, { onConflict: "tool_name" });
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) { Alert.alert(t("error"), "Please login first."); return; }
+    const { error } = await supabase.from("warehouse_stock").upsert({ user_id: user.id, tool_name: toolName, quantity: Number(quantity.trim()) }, { onConflict: "user_id,tool_name" });
     if (error) { Alert.alert(t("error"), error.message); return; }
     Alert.alert(t("saved"), existingTool ? `${toolName} updated` : `${toolName} added`);
     setSearch("");

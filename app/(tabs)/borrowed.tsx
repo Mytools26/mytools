@@ -47,7 +47,7 @@ export default function BorrowedScreen() {
   const handleReturnAll = (workerName: string, workerTools: typeof borrowedTools) => {
     Alert.alert(t("returnTool"), `Return all tools from ${workerName} to warehouse?`, [
       { text: t("cancel"), style: "cancel" },
-      { text: t("returnAll"), onPress: async () => { for (const [index, tool] of workerTools.entries()) { const realId = tool.id || `old-tool-${index}`; returnTool(realId); await cloudReturnTool(realId); } } },
+      { text: t("returnAll"), onPress: async () => { for (const [index, tool] of workerTools.entries()) { const realId = tool.id || `old-tool-${index}`; const ok = await cloudReturnTool(realId, tool.quantity); if (ok) returnTool(realId); } } },
     ]);
   };
 

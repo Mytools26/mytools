@@ -71,8 +71,13 @@ const getRealId = (tool: Tool, index: number) => tool.id || `old-tool-${index}`;
 
 const toNumber = (value?: string | number) => {
   const n = Number(value || 0);
-  return Number.isNaN(n) ? 0 : n;
+  return Number.isFinite(n) ? n : 0;
 };
+
+const toPositiveQuantity = (value?: string | number) =>
+  Math.max(Math.trunc(toNumber(value)), 1);
+
+const normalizeText = (value?: string) => String(value || "").trim().toLowerCase();
 
 const createToolId = (name: string) => `${Date.now()}-${Math.random()}-${name}`;
 
@@ -93,18 +98,21 @@ export const useToolStore = create<ToolState>()(
         set((state) => {
           const safeTool: Tool = {
             ...tool,
+            name: String(tool.name || "").trim(),
+            quantity: String(toPositiveQuantity(tool.quantity)),
             id: tool.id || createToolId(tool.name),
           };
 
           const existingIndex = state.tools.findIndex((existingTool) => {
             return (
-              existingTool.name.toLowerCase() === safeTool.name.toLowerCase() &&
-              (existingTool.profession || "") === (safeTool.profession || "") &&
-              (existingTool.category || "") === (safeTool.category || "") &&
-              (existingTool.location || "") === (safeTool.location || "") &&
-              (existingTool.borrowedBy || "") === (safeTool.borrowedBy || "") &&
-              (existingTool.holder || "") === (safeTool.holder || "") &&
-              (existingTool.status || "") === (safeTool.status || "")
+              normalizeText(existingTool.name) === normalizeText(safeTool.name) &&
+              normalizeText(existingTool.profession) === normalizeText(safeTool.profession) &&
+              normalizeText(existingTool.category) === normalizeText(safeTool.category) &&
+              normalizeText(existingTool.brand) === normalizeText(safeTool.brand) &&
+              normalizeText(existingTool.location) === normalizeText(safeTool.location) &&
+              normalizeText(existingTool.borrowedBy) === normalizeText(safeTool.borrowedBy) &&
+              normalizeText(existingTool.holder) === normalizeText(safeTool.holder) &&
+              normalizeText(existingTool.status) === normalizeText(safeTool.status)
             );
           });
 
@@ -189,7 +197,7 @@ export const useToolStore = create<ToolState>()(
           const targetTool = state.tools[targetIndex];
           const realId = getRealId(targetTool, targetIndex);
           const currentQuantity = Math.max(toNumber(targetTool.quantity), 1);
-          const requestedQuantity = quantity === undefined ? currentQuantity : Math.max(toNumber(quantity), 1);
+          const requestedQuantity = quantity === undefined ? currentQuantity : toPositiveQuantity(quantity);
           const assignedQuantity = Math.min(requestedQuantity, currentQuantity);
           const remainingQuantity = currentQuantity - assignedQuantity;
 
@@ -248,7 +256,7 @@ export const useToolStore = create<ToolState>()(
           const targetTool = state.tools[targetIndex];
           const realId = getRealId(targetTool, targetIndex);
           const currentQuantity = Math.max(toNumber(targetTool.quantity), 1);
-          const requestedQuantity = quantity === undefined ? currentQuantity : Math.max(toNumber(quantity), 1);
+          const requestedQuantity = quantity === undefined ? currentQuantity : toPositiveQuantity(quantity);
           const returnedQuantity = Math.min(requestedQuantity, currentQuantity);
           const remainingBorrowedQuantity = currentQuantity - returnedQuantity;
           const previousWorker = targetTool.borrowedBy || targetTool.holder || "";

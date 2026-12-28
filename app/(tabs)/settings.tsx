@@ -17,6 +17,8 @@ import {
 
 import { useToolStore } from "../../toolStore";
 import { Language, loadLanguage, setLanguage, useTranslation } from "../i18n";
+import { getCurrentCompanyId } from "../company";
+import { friendlyError } from "../errors";
 import { supabase } from "../supabase";
 
 const SETTINGS_KEY = "my-tools-settings";
@@ -29,7 +31,7 @@ const LANGUAGES = [
 ];
 
 export default function SettingsScreen() {
-  const [companyName, setCompanyName] = useState("MyTools Company");
+  const [companyName, setCompanyName] = useState("ToolSync Company");
   const [darkMode, setDarkMode] = useState(true);
   const [workerEmail, setWorkerEmail] = useState("");
   const [addingWorker, setAddingWorker] = useState(false);
@@ -47,7 +49,7 @@ export default function SettingsScreen() {
     const saved = await AsyncStorage.getItem(SETTINGS_KEY);
     if (saved) {
       const parsed = JSON.parse(saved);
-      setCompanyName(parsed.companyName || "MyTools Company");
+      setCompanyName(parsed.companyName || "ToolSync Company");
       setDarkMode(parsed.darkMode ?? true);
     }
   };
@@ -64,18 +66,34 @@ export default function SettingsScreen() {
   };
 
   const handleAddWorker = async () => {
-    if (!workerEmail.trim()) { Alert.alert(t("error"), "Enter worker email."); return; }
+    const email = workerEmail.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      Alert.alert(t("error"), "Enter a valid worker email.");
+      return;
+    }
     setAddingWorker(true);
     try {
+      // Server-side invite: supabase/functions/invite-worker verifies the
+      // caller is a company manager, then invites/adds the worker.
       const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
-      const { data: memberData } = await supabase.from("company_members").select("company_id").eq("user_id", user.id).single();
-      if (!memberData?.company_id) { Alert.alert(t("error"), "Company not found."); return; }
-      const { data: workerData, error: workerError } = await supabase.from("auth.users").select("id").eq("email", workerEmail.trim()).single();
-      if (workerError || !workerData) { Alert.alert("Worker Not Found", `No account found for ${workerEmail}.`); return; }
-      const { error: insertError } = await supabase.from("company_members").insert({ company_id: memberData.company_id, user_id: workerData.id, role: "worker" });
-      if (insertError) { Alert.alert(t("error"), insertError.message); return; }
-      Alert.alert(t("success"), `${workerEmail} added as worker!`);
+      const companyId = user ? await getCurrentCompanyId(user.id) : null;
+      const { data, error } = await supabase.functions.invoke("invite-worker", {
+        body: { email, companyId },
+      });
+      if (error) {
+        Alert.alert(
+          "Worker invite not ready",
+          "The invite backend is not available yet. Deploy the invite-worker Edge Function, then try again."
+        );
+        return;
+      }
+      if (data?.status === "already_member") {
+        Alert.alert(t("success"), `${email} is already in your company.`);
+      } else if (data?.status === "added_existing_user") {
+        Alert.alert(t("success"), `${email} was added to your company as worker.`);
+      } else {
+        Alert.alert(t("success"), `Invite sent to ${email}.`);
+      }
       setWorkerEmail("");
     } catch (e) {
       Alert.alert(t("error"), "Something went wrong.");
@@ -94,8 +112,39 @@ export default function SettingsScreen() {
   const exportBackup = async () => {
     const appData = await AsyncStorage.getItem(STORAGE_KEY);
     const settingsData = await AsyncStorage.getItem(SETTINGS_KEY);
-    const backup = { app: "MyTools", version: "1.0", exportedAt: new Date().toISOString(), settings: settingsData ? JSON.parse(settingsData) : null, storage: appData ? JSON.parse(appData) : null };
-    await Share.share({ title: "MyTools Backup", message: JSON.stringify(backup, null, 2) });
+    const backup = { app: "ToolSync", version: "1.0", exportedAt: new Date().toISOString(), settings: settingsData ? JSON.parse(settingsData) : null, storage: appData ? JSON.parse(appData) : null };
+    await Share.share({ title: "ToolSync Backup", message: JSON.stringify(backup, null, 2) });
+  };
+
+  // Cloud export: the real company data (inventory + history) as JSON,
+  // plus inventory as CSV for Excel. Local backup alone is not enough
+  // for a paying customer who changes phone.
+  const exportCloudData = async () => {
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) { Alert.alert(t("error"), "Please login first."); return; }
+      const companyId = await getCurrentCompanyId(user.id);
+      const invQuery = supabase.from("inventory_items").select("*");
+      const { data: inventory, error: invError } = companyId
+        ? await invQuery.eq("company_id", companyId)
+        : await invQuery.eq("user_id", user.id);
+      if (invError) throw invError;
+      const { data: history } = await supabase
+        .from("history_logs").select("*").eq("user_id", user.id)
+        .order("created_at", { ascending: false }).limit(1000);
+      const rows = inventory ?? [];
+      const esc = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+      const csv = [
+        "name,quantity,status,worker,location,notes",
+        ...rows.map((r: any) => [r.name, r.quantity, r.status, r.worker ?? r.assigned_to ?? "", r.location ?? "", r.notes ?? ""].map(esc).join(",")),
+      ].join("\n");
+      await Share.share({
+        title: "ToolSync Export",
+        message: JSON.stringify({ app: "ToolSync", exportedAt: new Date().toISOString(), inventory: rows, history: history ?? [], inventoryCsv: csv }, null, 2),
+      });
+    } catch (e) {
+      Alert.alert(t("error"), friendlyError(e, "Export failed. Check your connection."));
+    }
   };
 
   const importBackup = async () => {
@@ -106,18 +155,22 @@ export default function SettingsScreen() {
       const response = await fetch(file.uri);
       const text = await response.text();
       const parsed = JSON.parse(text);
+      if (!parsed || parsed.app !== "ToolSync" || (!parsed.settings && !parsed.storage)) {
+        Alert.alert(t("error"), "This is not a ToolSync backup file.");
+        return;
+      }
       if (parsed.settings) await AsyncStorage.setItem(SETTINGS_KEY, JSON.stringify(parsed.settings));
       if (parsed.storage) await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(parsed.storage));
-      Alert.alert("Import Complete", "Backup restored. Restart Expo.");
+      Alert.alert("Import Complete", "Backup restored. Restart the app.");
     } catch (error) {
       Alert.alert(t("error"), "Invalid backup file.");
     }
   };
 
   const resetApp = async () => {
-    Alert.alert("Reset Application", "This will delete all tools, workers, warehouse stock and history. Continue?", [
+    Alert.alert("Reset Application", "This deletes LOCAL data on this phone only. Company data in the cloud is not deleted. Continue?", [
       { text: t("cancel"), style: "cancel" },
-      { text: "Reset", style: "destructive", onPress: async () => { await AsyncStorage.clear(); Alert.alert("Done", "All app data deleted. Restart Expo."); } },
+      { text: "Reset", style: "destructive", onPress: async () => { await AsyncStorage.clear(); Alert.alert("Done", "Local app data deleted. Restart the app."); } },
     ]);
   };
 
@@ -166,6 +219,14 @@ export default function SettingsScreen() {
       </View>
 
       <View style={styles.card}>
+        <Text style={styles.label}>💳 ToolSync Plan</Text>
+        <Text style={styles.hint}>Trial and pricing. Billing is not active yet — pilot companies are set up personally.</Text>
+        <TouchableOpacity style={styles.exportButton} onPress={() => router.push("/paywall")}>
+          <Text style={styles.buttonText}>View Plans</Text>
+        </TouchableOpacity>
+      </View>
+
+      <View style={styles.card}>
         <Text style={styles.label}>{t("account")}</Text>
         <Text style={styles.hint}>{t("loggedIn")}</Text>
         <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
@@ -178,6 +239,9 @@ export default function SettingsScreen() {
         <Text style={styles.hint}>{t("backupHint")}</Text>
         <TouchableOpacity style={styles.exportButton} onPress={exportBackup}>
           <Text style={styles.buttonText}>{t("exportBackup")}</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.importButton} onPress={exportCloudData}>
+          <Text style={styles.buttonText}>Export Company Data (Cloud)</Text>
         </TouchableOpacity>
         <TouchableOpacity style={styles.importButton} onPress={importBackup}>
           <Text style={styles.buttonText}>{t("importBackup")}</Text>

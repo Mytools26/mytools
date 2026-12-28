@@ -14,7 +14,9 @@ import {
 import { useToolStore } from "../toolStore";
 import { cloudReturnTool } from "./cloudSync";
 import { t } from "./i18n";
+import { getCurrentCompanyId } from "./company";
 import { supabase } from "./supabase";
+import { toolBelongsToWorker } from "./workerIdentity";
 
 export default function WorkerViewScreen() {
   const returnTool = useToolStore((state) => state.returnTool);
@@ -33,8 +35,15 @@ export default function WorkerViewScreen() {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return;
       setWorkerName(user.email || "Worker");
-      const { data } = await supabase.from("tools").select("*").eq("user_id", user.id).eq("status", "In Use");
-      setMyTools(data || []);
+      const companyId = await getCurrentCompanyId(user.id);
+      let query = supabase.from("tools").select("*").eq("status", "In Use");
+      query = companyId ? query.eq("company_id", companyId) : query.eq("user_id", user.id);
+      const { data } = await query;
+      // Privacy + correctness without a schema change: a worker only
+      // sees tools assigned to their email / profile name, not every
+      // In Use tool in the company. Managers should assign by worker
+      // email until assignments carry a worker_user_id column.
+      setMyTools((data || []).filter((tool: any) => toolBelongsToWorker(tool, user)));
     } catch (e) {
       console.error(e);
     } finally {
@@ -45,7 +54,7 @@ export default function WorkerViewScreen() {
   const handleReturn = (tool: any) => {
     Alert.alert(t("returnTool"), `Return ${tool.name} to warehouse?`, [
       { text: t("cancel"), style: "cancel" },
-      { text: t("return"), onPress: async () => { returnTool(tool.id); await cloudReturnTool(tool.id); loadMyTools(); } },
+      { text: t("return"), onPress: async () => { const ok = await cloudReturnTool(tool.id, tool.quantity); if (ok) returnTool(tool.id); loadMyTools(); } },
     ]);
   };
 
@@ -64,7 +73,7 @@ export default function WorkerViewScreen() {
       ) : myTools.length === 0 ? (
         <View style={styles.emptyBox}>
           <Text style={styles.emptyTitle}>{t("noToolsYet")}</Text>
-          <Text style={styles.emptyText}>Your manager hasn't assigned any tools yet.</Text>
+          <Text style={styles.emptyText}>Your manager has not assigned any tools to your email yet. Ask them to assign tools using your worker email address.</Text>
         </View>
       ) : (
         myTools.map((tool) => (

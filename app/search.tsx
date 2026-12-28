@@ -12,6 +12,7 @@ import {
 } from "react-native";
 
 import { useToolStore } from "../toolStore";
+import { getCurrentCompanyId } from "./company";
 import { supabase } from "./supabase";
 
 const getStatusColor = (status?: string) => {
@@ -31,6 +32,8 @@ export default function GlobalSearchScreen() {
   const [cloudResults, setCloudResults] = useState<any[]>([]);
 
   const text = search.toLowerCase().trim();
+  // PostgREST .or() uses commas/parentheses as syntax; strip filter metacharacters.
+  const safeText = text.replace(/[%_,()\\]/g, " ").replace(/\s+/g, " ").trim();
 
   // Local search από Zustand
   const localResults = text
@@ -55,7 +58,7 @@ export default function GlobalSearchScreen() {
 
   // Cloud search από Supabase
   useEffect(() => {
-    if (!text || text.length < 2) {
+    if (!safeText || safeText.length < 2) {
       setCloudResults([]);
       return;
     }
@@ -66,12 +69,12 @@ export default function GlobalSearchScreen() {
         const { data: { user } } = await supabase.auth.getUser();
         if (!user) return;
 
-        const { data } = await supabase
-          .from("tools")
-          .select("*")
-          .eq("user_id", user.id)
+        const companyId = await getCurrentCompanyId(user.id);
+        let query = supabase.from("tools").select("*");
+        query = companyId ? query.eq("company_id", companyId) : query.eq("user_id", user.id);
+        const { data } = await query
           .or(
-            `name.ilike.%${text}%,profession.ilike.%${text}%,location.ilike.%${text}%,holder.ilike.%${text}%,borrowed_by.ilike.%${text}%,status.ilike.%${text}%`
+            `name.ilike.%${safeText}%,profession.ilike.%${safeText}%,location.ilike.%${safeText}%,holder.ilike.%${safeText}%,borrowed_by.ilike.%${safeText}%,status.ilike.%${safeText}%`
           )
           .limit(20);
 
@@ -84,7 +87,7 @@ export default function GlobalSearchScreen() {
     }, 400);
 
     return () => clearTimeout(timeout);
-  }, [text]);
+  }, [safeText]);
 
   // Merge local + cloud (αφαιρούμε duplicates)
   const localIds = new Set(localResults.map((t) => t.id));
@@ -148,7 +151,7 @@ export default function GlobalSearchScreen() {
             <View style={styles.emptyBox}>
               <Text style={styles.emptyTitle}>No results</Text>
               <Text style={styles.emptyText}>
-                Nothing found for "{search}".
+                Nothing found for {search}.
               </Text>
             </View>
           )}

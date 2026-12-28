@@ -17,8 +17,9 @@ import {
 } from "react-native";
 
 import { useToolStore } from "../../toolStore";
-import { cloudDeleteTool, cloudUpdateToolQuantity, cloudUpdateToolStatus } from "../cloudSync";
+import { cloudAssignTool, cloudDeleteTool, cloudReturnTool, cloudUpdateToolQuantity, cloudUpdateToolStatus } from "../cloudSync";
 import { t } from "../i18n";
+import { getCurrentCompanyId } from "../company";
 import { supabase } from "../supabase";
 
 const getToolIcon = (image?: string) => {
@@ -72,11 +73,10 @@ export default function InventoryScreen() {
         return;
       }
 
-      const { data, error } = await supabase
-        .from("tools")
-        .select("*")
-        .eq("user_id", user.id)
-        .order("created_at", { ascending: false });
+      const companyId = await getCurrentCompanyId(user.id);
+      let query = supabase.from("tools").select("*");
+      query = companyId ? query.eq("company_id", companyId) : query.eq("user_id", user.id);
+      const { data, error } = await query.order("created_at", { ascending: false });
 
       if (error) {
         Alert.alert(t("error"), error.message);
@@ -147,24 +147,6 @@ export default function InventoryScreen() {
     setAssignLocation("");
   };
 
-  const updateCloudToolAssignment = async (toolId: string, updates: any) => {
-    const { error } = await supabase
-      .from("tools")
-      .update({
-        holder: updates.holder || "",
-        borrowed_by: updates.borrowedBy || "",
-        location: updates.location || "Warehouse",
-        status: updates.status || "Available",
-      })
-      .eq("id", toolId);
-
-    if (error) {
-      Alert.alert(t("error"), error.message);
-      return false;
-    }
-
-    return true;
-  };
 
   const assignSelectedTool = async () => {
     if (!selectedTool || !selectedToolId) return;
@@ -186,11 +168,11 @@ export default function InventoryScreen() {
       status: "In Use",
     };
 
+    // Cloud first: if Supabase rejects, local state must not diverge.
+    const ok = await cloudAssignTool(selectedToolId, worker, selectedTool.quantity, location);
+    if (!ok) { Alert.alert(t("error"), "Cloud update failed. Tool was not assigned."); return; }
+
     updateTool(selectedToolId, updatedTool);
-
-    const ok = await updateCloudToolAssignment(selectedToolId, updatedTool);
-    if (!ok) return;
-
     setSelectedTool(updatedTool);
 
     Alert.alert("Assigned", `${selectedTool.name} assigned to ${worker}`);
@@ -208,11 +190,10 @@ export default function InventoryScreen() {
       status: "Available",
     };
 
+    const ok = await cloudReturnTool(selectedToolId, selectedTool.quantity);
+    if (!ok) { Alert.alert(t("error"), "Cloud update failed. Tool was not returned."); return; }
+
     updateTool(selectedToolId, updatedTool);
-
-    const ok = await updateCloudToolAssignment(selectedToolId, updatedTool);
-    if (!ok) return;
-
     setSelectedTool(updatedTool);
     setAssignWorker("");
     setAssignLocation("Warehouse");

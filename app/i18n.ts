@@ -5,7 +5,7 @@ export type Language = "en" | "el" | "de";
 
 export const translations = {
   en: {
-    appName: "MyTools", appSubtitle: "Professional Tool Management",
+    appName: "ToolSync", appSubtitle: "Manage • Track • Control",
     assignTool: "Assign Tool", returnTool: "Return Tool", findTool: "Find Tool",
     items: "Items", inUse: "In Use", available: "Available", workers: "Workers",
     needsAttention: "Needs Attention", everythingGood: "Everything looks good.",
@@ -25,7 +25,7 @@ export const translations = {
     settings: "Settings", appPreferences: "App preferences and data control",
     companyName: "Company Name", saveSettings: "Save Settings", darkMode: "Dark Mode",
     account: "Account", loggedIn: "You are logged in.", logout: "Logout",
-    addWorker: "👷 Add Worker", addWorkerHint: "Add a worker to your company.",
+    addWorker: "👷 Add Worker", addWorkerHint: "Invite a worker to your company by email.",
     workerEmail: "Worker email", addWorkerButton: "Add Worker", adding: "Adding...",
     backup: "Backup", backupHint: "Export or import data.",
     exportBackup: "Export Backup", importBackup: "Import Backup",
@@ -41,7 +41,7 @@ export const translations = {
     language: "Language", selectLanguage: "Select Language",
   },
   el: {
-    appName: "MyTools", appSubtitle: "Επαγγελματική Διαχείριση Εργαλείων",
+    appName: "ToolSync", appSubtitle: "Manage • Track • Control",
     assignTool: "Ανάθεση Εργαλείου", returnTool: "Επιστροφή Εργαλείου", findTool: "Εύρεση Εργαλείου",
     items: "Αντικείμενα", inUse: "Σε Χρήση", available: "Διαθέσιμα", workers: "Εργαζόμενοι",
     needsAttention: "Χρειάζεται Προσοχή", everythingGood: "Όλα είναι καλά.",
@@ -61,7 +61,7 @@ export const translations = {
     settings: "Ρυθμίσεις", appPreferences: "Προτιμήσεις εφαρμογής",
     companyName: "Όνομα Εταιρείας", saveSettings: "Αποθήκευση", darkMode: "Σκοτεινή Λειτουργία",
     account: "Λογαριασμός", loggedIn: "Είστε συνδεδεμένοι.", logout: "Αποσύνδεση",
-    addWorker: "👷 Προσθήκη Εργαζόμενου", addWorkerHint: "Προσθέστε εργαζόμενο.",
+    addWorker: "👷 Προσθήκη Εργαζόμενου", addWorkerHint: "Προσκαλέστε εργαζόμενο με email.",
     workerEmail: "Email εργαζόμενου", addWorkerButton: "Προσθήκη", adding: "Προσθήκη...",
     backup: "Αντίγραφο Ασφαλείας", backupHint: "Εξαγωγή ή εισαγωγή δεδομένων.",
     exportBackup: "Εξαγωγή", importBackup: "Εισαγωγή",
@@ -77,7 +77,7 @@ export const translations = {
     language: "Γλώσσα", selectLanguage: "Επιλογή Γλώσσας",
   },
   de: {
-    appName: "MyTools", appSubtitle: "Professionelle Werkzeugverwaltung",
+    appName: "ToolSync", appSubtitle: "Manage • Track • Control",
     assignTool: "Werkzeug zuweisen", returnTool: "Werkzeug zurückgeben", findTool: "Werkzeug suchen",
     items: "Artikel", inUse: "In Verwendung", available: "Verfügbar", workers: "Mitarbeiter",
     needsAttention: "Aufmerksamkeit erforderlich", everythingGood: "Alles in Ordnung.",
@@ -97,7 +97,7 @@ export const translations = {
     settings: "Einstellungen", appPreferences: "App-Einstellungen",
     companyName: "Firmenname", saveSettings: "Speichern", darkMode: "Dunkelmodus",
     account: "Konto", loggedIn: "Sie sind angemeldet.", logout: "Abmelden",
-    addWorker: "👷 Mitarbeiter hinzufügen", addWorkerHint: "Mitarbeiter hinzufügen.",
+    addWorker: "👷 Mitarbeiter hinzufügen", addWorkerHint: "Mitarbeiter per E-Mail einladen.",
     workerEmail: "Mitarbeiter E-Mail", addWorkerButton: "Hinzufügen", adding: "Hinzufügen...",
     backup: "Datensicherung", backupHint: "Daten exportieren oder importieren.",
     exportBackup: "Exportieren", importBackup: "Importieren",

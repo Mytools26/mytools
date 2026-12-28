@@ -72,14 +72,14 @@ export default function WorkerDetailsScreen() {
     if (!toolId) return;
     Alert.alert(t("deleteTool"), `Delete ${toolName}?`, [
       { text: t("cancel"), style: "cancel" },
-      { text: t("delete"), style: "destructive", onPress: async () => { deleteTool(toolId); await cloudDeleteTool(toolId); } },
+      { text: t("delete"), style: "destructive", onPress: async () => { const ok = await cloudDeleteTool(toolId); if (ok) deleteTool(toolId); } },
     ]);
   };
 
   const handleReturn = (toolId: string, toolName: string) => {
     Alert.alert(t("returnTool"), `Return ${toolName} to warehouse?`, [
       { text: t("cancel"), style: "cancel" },
-      { text: t("return"), onPress: async () => { returnTool(toolId); await cloudReturnTool(toolId); } },
+      { text: t("return"), onPress: async () => { const ok = await cloudReturnTool(toolId); if (ok) returnTool(toolId); } },
     ]);
   };
 
@@ -87,15 +87,16 @@ export default function WorkerDetailsScreen() {
     if (workerTools.length === 0) return;
     Alert.alert(t("returnAll"), `Return all tools from ${workerNameText}?`, [
       { text: t("cancel"), style: "cancel" },
-      { text: t("returnAll"), onPress: async () => { for (const [index, tool] of workerTools.entries()) { const realId = tool.id || `old-tool-${index}`; returnTool(realId); await cloudReturnTool(realId); } } },
+      { text: t("returnAll"), onPress: async () => { for (const [index, tool] of workerTools.entries()) { const realId = tool.id || `old-tool-${index}`; const ok = await cloudReturnTool(realId, tool.quantity); if (ok) returnTool(realId); } } },
     ]);
   };
 
   const startEdit = (toolId: string, quantity: string) => { setEditingId(toolId); setNewQuantity(quantity || ""); };
 
   const saveEdit = async (tool: any, realId: string) => {
+    const ok = await cloudUpdateToolQuantity(realId, newQuantity);
+    if (!ok) { Alert.alert(t("error"), "Cloud update failed."); return; }
     updateTool(realId, { ...tool, id: realId, quantity: newQuantity });
-    await cloudUpdateToolQuantity(realId, newQuantity);
     setEditingId(null);
     setNewQuantity("");
     Alert.alert(t("saved"), "Quantity updated");

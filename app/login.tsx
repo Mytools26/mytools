@@ -10,6 +10,7 @@ import {
   View,
 } from "react-native";
 
+import { friendlyError, isValidEmail } from "./errors";
 import { supabase } from "./supabase";
 
 export default function LoginScreen() {
@@ -17,82 +18,139 @@ export default function LoginScreen() {
   const [password, setPassword] = useState("");
   const [companyName, setCompanyName] = useState("");
   const [isRegistering, setIsRegistering] = useState(false);
+  const [busy, setBusy] = useState(false);
 
   const login = async () => {
-    const { error } = await supabase.auth.signInWithPassword({
-      email: email.trim(),
-      password,
-    });
-
-    if (error) {
-      Alert.alert("Login Error", error.message);
+    if (!isValidEmail(email) || !password) {
+      Alert.alert("Error", "Please enter a valid email and your password.");
       return;
     }
+    setBusy(true);
+    try {
+      const { error } = await supabase.auth.signInWithPassword({
+        email: email.trim().toLowerCase(),
+        password,
+      });
+      if (error) {
+        Alert.alert("Login Error", friendlyError(error, "Login failed. Check email and password."));
+        return;
+      }
+      router.replace("/(tabs)/dashboard");
+    } finally {
+      setBusy(false);
+    }
+  };
 
-    router.replace("/(tabs)/dashboard");
+  const forgotPassword = async () => {
+    if (!isValidEmail(email)) {
+      Alert.alert("Error", "Enter your email above first, then tap Forgot password.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase());
+      if (error) {
+        Alert.alert("Error", friendlyError(error, "Could not send reset email."));
+        return;
+      }
+      Alert.alert("Check your email", "If this email has an account, a password reset link is on its way.");
+    } finally {
+      setBusy(false);
+    }
   };
 
   const register = async () => {
+    if (!isValidEmail(email) || password.length < 8) {
+      Alert.alert("Error", "Please enter a valid email and a password of at least 8 characters.");
+      return;
+    }
     if (!companyName.trim()) {
       Alert.alert("Error", "Please enter your company name.");
       return;
     }
 
-    // Step 1: Register
-    const { error: signUpError } = await supabase.auth.signUp({
-      email: email.trim(),
-      password,
-    });
+    setBusy(true);
+    try {
+      const cleanEmail = email.trim().toLowerCase();
+      // Step 1: Register. If email confirmation is enabled in Supabase,
+      // signUp returns no session: the company must then be created on
+      // first confirmed login (see docs/PRODUCTION_CHECKLIST.md), so say
+      // that honestly instead of failing with a confusing login error.
+      const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
+        email: cleanEmail,
+        password,
+      });
+      if (signUpError) {
+        Alert.alert("Register Error", friendlyError(signUpError, "Registration failed."));
+        return;
+      }
+      let user = signUpData.session?.user ?? null;
+      if (!user) {
+        const { data: loginData, error: loginError } = await supabase.auth.signInWithPassword({
+          email: cleanEmail,
+          password,
+        });
+        if (loginError || !loginData.user) {
+          Alert.alert(
+            "Confirm your email",
+            "We sent a confirmation link to your email. Confirm it, then log in and create your company."
+          );
+          setIsRegistering(false);
+          return;
+        }
+        user = loginData.user;
+      }
 
-    if (signUpError) {
-      Alert.alert("Register Error", signUpError.message);
-      return;
+      // Step 2: Company creation is idempotent — retrying after a
+      // half-finished registration reuses the existing membership/company
+      // instead of creating duplicates or orphan companies.
+      const { data: existingMember } = await supabase
+        .from("company_members")
+        .select("company_id")
+        .eq("user_id", user.id)
+        .limit(1)
+        .maybeSingle();
+      if (!existingMember?.company_id) {
+        const { data: owned } = await supabase
+          .from("companies")
+          .select("id")
+          .eq("owner_id", user.id)
+          .limit(1)
+          .maybeSingle();
+        let companyId = owned?.id as string | undefined;
+        if (!companyId) {
+          const { data: company, error: companyError } = await supabase
+            .from("companies")
+            .insert({ name: companyName.trim(), owner_id: user.id })
+            .select("id")
+            .single();
+          if (companyError || !company) {
+            Alert.alert("Company Error", friendlyError(companyError, "Company could not be created."));
+            return;
+          }
+          companyId = company.id;
+        }
+        const { error: memberError } = await supabase.from("company_members").insert({
+          company_id: companyId,
+          user_id: user.id,
+          role: "manager",
+        });
+        if (memberError) {
+          Alert.alert("Company Error", friendlyError(memberError, "Company membership could not be created."));
+          return;
+        }
+      }
+
+      Alert.alert("Success", `Welcome! Company "${companyName.trim()}" is ready.`);
+      router.replace("/(tabs)/dashboard");
+    } finally {
+      setBusy(false);
     }
-
-    // Step 2: Login αμέσως μετά
-    const { data: loginData, error: loginError } = await supabase.auth.signInWithPassword({
-      email: email.trim(),
-      password,
-    });
-
-    if (loginError) {
-      Alert.alert("Login Error", loginError.message);
-      return;
-    }
-
-    const user = loginData.user;
-
-    if (!user) {
-      Alert.alert("Error", "Could not get user after login.");
-      return;
-    }
-
-    // Step 3: Δημιουργία εταιρείας
-    const { data: company, error: companyError } = await supabase
-      .from("companies")
-      .insert({ name: companyName.trim(), owner_id: user.id })
-      .select("*")
-      .single();
-
-    if (companyError) {
-      Alert.alert("Company Error", companyError.message);
-      return;
-    }
-
-    // Step 4: Προσθήκη ως manager
-    await supabase.from("company_members").insert({
-      company_id: company.id,
-      user_id: user.id,
-      role: "manager",
-    });
-
-    Alert.alert("Success", `Welcome! Company "${companyName}" created.`);
-    router.replace("/(tabs)/dashboard");
   };
 
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>MyTools</Text>
+      <Text style={styles.title}>ToolSync</Text>
       <Text style={styles.subtitle}>
         {isRegistering ? "Create your account" : "Welcome back"}
       </Text>
@@ -128,10 +186,10 @@ export default function LoginScreen() {
 
       {isRegistering ? (
         <>
-          <TouchableOpacity style={styles.loginButton} onPress={register}>
-            <Text style={styles.buttonText}>Create Account</Text>
+          <TouchableOpacity style={styles.loginButton} onPress={register} disabled={busy}>
+            <Text style={styles.buttonText}>{busy ? "Please wait..." : "Create Account"}</Text>
           </TouchableOpacity>
-
+          <Text style={styles.termsText}>By creating an account you accept the ToolSync Terms and Privacy Policy (links are published with the store listing).</Text>
           <TouchableOpacity
             style={styles.switchButton}
             onPress={() => setIsRegistering(false)}
@@ -141,8 +199,8 @@ export default function LoginScreen() {
         </>
       ) : (
         <>
-          <TouchableOpacity style={styles.loginButton} onPress={login}>
-            <Text style={styles.buttonText}>Login</Text>
+          <TouchableOpacity style={styles.loginButton} onPress={login} disabled={busy}>
+            <Text style={styles.buttonText}>{busy ? "Please wait..." : "Login"}</Text>
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -152,8 +210,8 @@ export default function LoginScreen() {
             <Text style={styles.buttonText}>Create Account</Text>
           </TouchableOpacity>
 
-          <TouchableOpacity onPress={() => router.replace("/(tabs)/dashboard")}>
-            <Text style={styles.skipText}>Continue without login</Text>
+          <TouchableOpacity onPress={forgotPassword} disabled={busy}>
+            <Text style={styles.skipText}>Forgot password?</Text>
           </TouchableOpacity>
         </>
       )}
@@ -214,6 +272,13 @@ const styles = StyleSheet.create({
     color: "white",
     fontSize: 19,
     fontWeight: "bold",
+  },
+  termsText: {
+    color: "#6b7280",
+    fontSize: 12,
+    textAlign: "center",
+    marginTop: 14,
+    lineHeight: 17,
   },
   skipText: {
     color: "#9ca3af",

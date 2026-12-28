@@ -61,8 +61,18 @@ export default function History() {
   };
 
   const localIds = new Set(historyLogs.map((l) => l.id));
+  // The same movement is logged locally by the store and in the cloud by
+  // cloudSync; hide the cloud copy when an identical local entry exists
+  // within two minutes so history does not show duplicates.
+  const isLocalDuplicate = (l: any) =>
+    historyLogs.some(
+      (local) =>
+        local.type === (l.type || "ADD") &&
+        local.message === (l.message || "") &&
+        Math.abs(new Date(local.createdAt).getTime() - new Date(l.created_at || 0).getTime()) < 120000
+    );
   const extraCloudLogs = cloudLogs
-    .filter((l) => !localIds.has(l.id))
+    .filter((l) => !localIds.has(l.id) && !isLocalDuplicate(l))
     .map((l) => ({
       id: l.id, type: l.type || "ADD", toolName: l.tool_name || "",
       quantity: l.quantity || "", workerName: l.worker_name || "",
