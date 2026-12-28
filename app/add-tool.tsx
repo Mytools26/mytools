@@ -12,7 +12,8 @@ import {
 } from "react-native";
 
 import { useToolStore } from "../toolStore";
-import { loadLanguage, t } from "./i18n";
+import { loadLanguage, t, useTranslation } from "./i18n";
+import { displayCategory, displayToolName } from "./toolNames";
 import { getCurrentCompanyId } from "./company";
 import { cloudInsertHistoryLog } from "./cloudSync";
 import { supabase } from "./supabase";
@@ -123,6 +124,7 @@ export default function AddToolScreen() {
   const [customToolName, setCustomToolName] = useState("");
   const [customQuantity, setCustomQuantity] = useState("1");
   const [, forceUpdate] = useState(0);
+  const { language } = useTranslation();
 
   useEffect(() => {
     loadLanguage().then(() => forceUpdate((n) => n + 1));
@@ -540,7 +542,7 @@ export default function AddToolScreen() {
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.categoryScroll}>
             {categories.map((item) => (
               <TouchableOpacity key={item} style={[styles.optionButton, category === item && styles.optionButtonActive, styles.categoryChip]} onPress={() => setCategory(item)}>
-                <Text style={[styles.optionText, category === item && styles.optionTextActive]}>{item === "All" ? t("all") : item}</Text>
+                <Text style={[styles.optionText, category === item && styles.optionTextActive]}>{item === "All" ? t("all") : displayCategory(item, language)}</Text>
               </TouchableOpacity>
             ))}
           </ScrollView>
@@ -561,8 +563,8 @@ export default function AddToolScreen() {
                       <Text style={styles.toolIcon}>{getToolIcon(toolName)}</Text>
 
                       <View style={styles.toolTextBox}>
-                        <Text style={styles.toolName}>{toolName}</Text>
-                        <Text style={styles.toolSection}>{sectionName}</Text>
+                        <Text style={styles.toolName}>{displayToolName(toolName, language)}</Text>
+                        <Text style={styles.toolSection}>{displayCategory(sectionName, language)}</Text>
                         <Text style={[styles.availableText, available <= 0 && styles.noStockText]}>
                           {t("available")}: {available}
                         </Text>

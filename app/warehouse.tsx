@@ -12,7 +12,8 @@ import {
 } from "react-native";
 
 import { useToolStore } from "../toolStore";
-import { t } from "./i18n";
+import { t, useTranslation } from "./i18n";
+import { displayCategory, displayToolName } from "./toolNames";
 import { supabase } from "./supabase";
 import toolCatalog from "./toolCatalog";
 
@@ -59,10 +60,11 @@ export default function WarehouseScreen() {
   const tools = useToolStore((state) => state.tools || []);
   const customTools = useToolStore((state) => state.customTools || []);
   const addCustomTool = useToolStore((state) => state.addCustomTool);
-  const language = useToolStore((state) => state.language); // auto re-render
+  const { language } = useTranslation();
 
   const [profession, setProfession] = useState(professions[0] || "Electrician");
   const [search, setSearch] = useState("");
+  const [category, setCategory] = useState("All");
   const [quantity, setQuantity] = useState("");
   const [draftStock, setDraftStock] = useState<Record<string, string>>({});
 
@@ -93,7 +95,8 @@ export default function WarehouseScreen() {
   }, [currentCatalog, customTools, profession]);
 
   const searchText = search.trim().toLowerCase();
-  const filteredTools = searchText ? allTools.filter((tool) => tool.name.toLowerCase().includes(searchText)) : allTools;
+  const categories = ["All", ...Object.keys(currentCatalog)];
+  const filteredTools = allTools.filter((tool) => (category === "All" || tool.section === category) && (!searchText || tool.name.toLowerCase().includes(searchText) || displayToolName(tool.name, language).toLowerCase().includes(searchText)));
 
   const groupedTools = filteredTools.reduce((acc, tool) => {
     if (!acc[tool.section]) acc[tool.section] = [];
@@ -107,9 +110,9 @@ export default function WarehouseScreen() {
 
   const getToolStatus = (toolName: string) => {
     const available = getAvailableQuantity(toolName);
-    if (available <= 0) return { text: "Out Of Stock", color: "#ef4444" };
-    if (available <= 2) return { text: "Low Stock", color: "#f59e0b" };
-    return { text: "In Stock", color: "#22c55e" };
+    if (available <= 0) return { text: t("outOfStock"), color: "#ef4444" };
+    if (available <= 2) return { text: t("lowStockStatus"), color: "#f59e0b" };
+    return { text: t("inStock"), color: "#22c55e" };
   };
 
   const saveQuantity = async (toolName: string) => {
@@ -143,27 +146,35 @@ export default function WarehouseScreen() {
   return (
     <ScrollView style={styles.container}>
       <Text style={styles.title}>{t("warehouse")}</Text>
-      <Text style={styles.subtitle}>Smart warehouse management</Text>
+      <Text style={styles.subtitle}>{t("warehouseHint")}</Text>
 
       <View style={styles.topCard}>
-        <Text style={styles.label}>Profession</Text>
+        <Text style={styles.label}>{t("profession")}</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 18 }}>
           {professions.map((item) => (
-            <TouchableOpacity key={item} style={[styles.professionButton, profession === item && styles.professionButtonActive]} onPress={() => { setProfession(item); setSearch(""); }}>
+            <TouchableOpacity key={item} style={[styles.professionButton, profession === item && styles.professionButtonActive]} onPress={() => { setProfession(item); setSearch(""); setCategory("All"); }}>
               <Text style={[styles.professionText, profession === item && styles.professionTextActive]}>{item}</Text>
             </TouchableOpacity>
           ))}
         </ScrollView>
-        <TextInput placeholder="Search or add tool..." placeholderTextColor="#888" style={styles.input} value={search} onChangeText={setSearch} />
+        <TextInput placeholder={t("searchAddTool")} placeholderTextColor="#888" style={styles.input} value={search} onChangeText={setSearch} />
         <TextInput placeholder={t("quantity")} placeholderTextColor="#888" style={styles.input} value={quantity} onChangeText={setQuantity} keyboardType="numeric" />
         <TouchableOpacity style={styles.addButton} onPress={saveSmartTool}>
           <Text style={styles.addButtonText}>{t("saveChanges")}</Text>
         </TouchableOpacity>
+        <Text style={[styles.label, { marginTop: 16 }]}>{t("categories")}</Text>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+          {categories.map((item) => (
+            <TouchableOpacity key={item} style={[styles.professionButton, category === item && styles.professionButtonActive]} onPress={() => setCategory(item)}>
+              <Text style={[styles.professionText, category === item && styles.professionTextActive]}>{item === "All" ? t("all") : displayCategory(item, language)}</Text>
+            </TouchableOpacity>
+          ))}
+        </ScrollView>
       </View>
 
       {Object.entries(groupedTools).map(([sectionName, sectionTools]) => (
         <View key={sectionName} style={styles.sectionCard}>
-          <Text style={styles.sectionTitle}>{sectionName}</Text>
+          <Text style={styles.sectionTitle}>{displayCategory(sectionName, language)}</Text>
           {sectionTools.map((toolName) => {
             const total = getWarehouseTotal(toolName);
             const assigned = getAssignedQuantity(toolName);
@@ -174,8 +185,8 @@ export default function WarehouseScreen() {
                 <View style={styles.leftBox}>
                   <Text style={styles.icon}>{getToolIcon(toolName)}</Text>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.toolName}>{toolName}</Text>
-                    <Text style={styles.toolMeta}>Total: {total} · {t("inUse")}: {assigned}</Text>
+                    <Text style={styles.toolName}>{displayToolName(toolName, language)}</Text>
+                    <Text style={styles.toolMeta}>{t("total")}: {total} · {t("inUse")}: {assigned}</Text>
                     <Text style={styles.availableText}>{t("available")}: {available}</Text>
                     <Text style={{ color: status.color, fontWeight: "bold", marginTop: 4 }}>{status.text}</Text>
                   </View>
@@ -190,7 +201,7 @@ export default function WarehouseScreen() {
                     keyboardType="numeric"
                   />
                   <TouchableOpacity style={styles.saveButton} onPress={() => saveQuantity(toolName)}>
-                    <Text style={styles.saveButtonText}>{t("saved")}</Text>
+                    <Text style={styles.saveButtonText}>{t("save")}</Text>
                   </TouchableOpacity>
                 </View>
               </View>
