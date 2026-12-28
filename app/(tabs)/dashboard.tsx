@@ -35,21 +35,20 @@ export default function DashboardScreen() {
       <Text style={styles.logo}>{t("appName")}</Text>
       <Text style={styles.subtitle}>{t("appSubtitle")}</Text>
 
+      <TouchableOpacity style={styles.mainButtonOrange} onPress={() => router.push("/jobs" as any)}>
+        <Text style={styles.mainButtonIcon}>🧰</Text>
+        <Text style={styles.mainButtonText}>Jobs today</Text>
+      </TouchableOpacity>
       <View style={styles.mainActions}>
-        <TouchableOpacity style={styles.mainButtonOrange} onPress={() => router.push("/add-tool")}>
+        <TouchableOpacity style={styles.mainButtonGreen} onPress={() => router.push("/add-tool")}>
           <Text style={styles.mainButtonIcon}>🔧</Text>
           <Text style={styles.mainButtonText}>{t("assignTool")}</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={styles.mainButtonGreen} onPress={() => router.push("/(tabs)/borrowed")}>
-          <Text style={styles.mainButtonIcon}>↩️</Text>
-          <Text style={styles.mainButtonText}>{t("returnTool")}</Text>
+        <TouchableOpacity style={styles.mainButtonBlueSmall} onPress={() => router.push("/search")}>
+          <Text style={styles.mainButtonIcon}>🔍</Text>
+          <Text style={styles.mainButtonText}>{t("findTool")}</Text>
         </TouchableOpacity>
       </View>
-
-      <TouchableOpacity style={styles.mainButtonBlue} onPress={() => router.push("/search")}>
-        <Text style={styles.mainButtonIcon}>🔍</Text>
-        <Text style={styles.mainButtonText}>{t("findTool")}</Text>
-      </TouchableOpacity>
 
       <View style={styles.statsGrid}>
         <View style={styles.statCard}><Text style={styles.statNumber}>{totalTools}</Text><Text style={styles.statLabel}>{t("items")}</Text></View>
@@ -91,9 +90,10 @@ const styles = StyleSheet.create({
   logo: { color: "white", fontSize: 42, fontWeight: "bold", marginTop: 54 },
   subtitle: { color: "#9ca3af", fontSize: 16, marginBottom: 22 },
   mainActions: { flexDirection: "row", gap: 10, marginBottom: 10 },
-  mainButtonOrange: { flex: 1, backgroundColor: "#ff6b00", borderRadius: 20, padding: 22, alignItems: "center" },
+  mainButtonOrange: { backgroundColor: "#ff6b00", borderRadius: 20, padding: 24, alignItems: "center", marginBottom: 10 },
   mainButtonGreen: { flex: 1, backgroundColor: "#16a34a", borderRadius: 20, padding: 22, alignItems: "center" },
   mainButtonBlue: { backgroundColor: "#2563eb", borderRadius: 20, padding: 22, alignItems: "center", marginBottom: 22 },
+  mainButtonBlueSmall: { flex: 1, backgroundColor: "#2563eb", borderRadius: 20, padding: 22, alignItems: "center" },
   mainButtonIcon: { fontSize: 32, marginBottom: 8 },
   mainButtonText: { color: "white", fontSize: 18, fontWeight: "bold" },
   statsGrid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", marginBottom: 20 },
