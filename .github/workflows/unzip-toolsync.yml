@@ -1,0 +1,31 @@
+name: Unzip ToolSync code
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  unzip:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Extract and commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf /tmp/x && mkdir -p /tmp/x
+          unzip -o toolsync-code.zip -d /tmp/x
+          find /tmp/x -maxdepth 2 -print | head -100
+          SRC=/tmp/x
+          if [ ! -f "$SRC/app.json" ] && [ ! -f "$SRC/package.json" ]; then for d in "$SRC"/*/; do if [ -f "${d}app.json" ] || [ -f "${d}package.json" ]; then SRC="${d%/}"; break; fi; done; fi
+          echo "Source root: $SRC"
+          ls -la "$SRC"
+          rsync -a --exclude='.git/' --exclude='toolsync-code.zip' --exclude='.github/workflows/unzip-toolsync.yml' "$SRC"/ ./
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet && echo "No changes" && exit 0
+          git status --short
+          git commit -m "Extract ToolSync code from toolsync-code.zip"
+          git push origin HEAD:main
