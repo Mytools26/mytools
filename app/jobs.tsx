@@ -19,10 +19,12 @@ export default function JobsScreen() {
   useEffect(() => { AsyncStorage.getItem(KEY).then((raw) => { if (raw) setJobs(JSON.parse(raw)); }); }, []);
   const persist = async (next: Job[]) => { setJobs(next); await AsyncStorage.setItem(KEY, JSON.stringify(next)); };
 
-  const addPhoto = async () => {
-    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+  const addPhoto = async (source: "camera" | "library") => {
+    const perm = source === "camera" ? await ImagePicker.requestCameraPermissionsAsync() : await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!perm.granted) { Alert.alert("Photos", "Photo permission is needed."); return; }
-    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ImagePicker.MediaTypeOptions.Images, quality: 0.7 });
+    const result = source === "camera"
+      ? await ImagePicker.launchCameraAsync({ mediaTypes: ImagePicker.MediaTypeOptions.Images, quality: 0.7 })
+      : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ImagePicker.MediaTypeOptions.Images, quality: 0.7 });
     if (!result.canceled && result.assets[0]?.uri) setPhotos((p) => [...p, result.assets[0].uri]);
   };
 
@@ -51,7 +53,8 @@ export default function JobsScreen() {
         <TextInput style={styles.input} placeholder="Worker" placeholderTextColor="#888" value={worker} onChangeText={setWorker} />
         <TextInput style={[styles.input, styles.notes]} placeholder="What to do" placeholderTextColor="#888" value={notes} onChangeText={setNotes} multiline />
         <View style={styles.photoRow}>{photos.map((uri) => <Image key={uri} source={{ uri }} style={styles.photo} />)}</View>
-        <TouchableOpacity style={styles.secondary} onPress={addPhoto}><Text style={styles.secondaryText}>+ Add photo</Text></TouchableOpacity>
+        <TouchableOpacity style={styles.secondary} onPress={() => addPhoto("camera")}><Text style={styles.secondaryText}>📷 Take photo</Text></TouchableOpacity>
+        <TouchableOpacity style={styles.secondary} onPress={() => addPhoto("library")}><Text style={styles.secondaryText}>🖼️ Add from gallery</Text></TouchableOpacity>
         <TouchableOpacity style={styles.primary} onPress={createJob}><Text style={styles.primaryText}>Create job</Text></TouchableOpacity>
       </View>
 
