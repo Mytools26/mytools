@@ -13,25 +13,34 @@ import {
 } from "react-native";
 
 import { useToolStore } from "../toolStore";
+import { useTranslation } from "./i18n";
 import { supabase } from "./supabase";
 
 const getToolEmoji = (toolName: string) => {
   const name = String(toolName || "").toLowerCase();
 
-  if (name.includes("voltage") || name.includes("tester") || name.includes("meter")) return "📟";
+  if (name.includes("thermal") || name.includes("camera") || name.includes("diagnostic")) return "📷";
+  if (name.includes("voltage") || name.includes("tester") || name.includes("meter") || name.includes("tracer")) return "📟";
+  if (name.includes("chainsaw") || name.includes("hedge") || name.includes("blower")) return "🌿";
+  if (name.includes("welding") || name.includes("plasma")) return "🔥";
+  if (name.includes("mixer") || name.includes("compactor") || name.includes("generator") || name.includes("compressor")) return "🏗️";
   if (name.includes("drill")) return "🛠️";
   if (name.includes("screwdriver")) return "🪛";
   if (name.includes("battery")) return "🔋";
   if (name.includes("grinder")) return "⚙️";
   if (name.includes("saw")) return "🪚";
   if (name.includes("ladder")) return "🪜";
-  if (name.includes("light")) return "💡";
+  if (name.includes("light") || name.includes("laser")) return "💡";
   if (name.includes("wrench")) return "🔧";
-  if (name.includes("pliers")) return "🗜️";
+  if (name.includes("pliers") || name.includes("crimping") || name.includes("press")) return "🗜️";
   if (name.includes("hammer")) return "🔨";
 
   return "🔧";
 };
+
+const isNoToolDetected = (tool: any) =>
+  String(tool?.name || "").trim().toLowerCase() === "no tool detected" ||
+  String(tool?.keyword || "").trim().toLowerCase() === "none";
 
 const safeJsonParse = (text: string) => {
   try {
@@ -49,20 +58,77 @@ const safeJsonParse = (text: string) => {
 };
 
 const normalizeDetectedTool = (parsed: any) => {
-  let normalizedName = String(parsed.name || "Unknown Tool");
+  let normalizedName = String(parsed.name || "Unknown Tool").trim();
   let normalizedCategory = String(parsed.category || "General");
-  let normalizedKeyword = String(parsed.keyword || "").toLowerCase();
+  let normalizedKeyword = String(parsed.keyword || "").toLowerCase().trim();
   let normalizedIcon = parsed.icon || getToolEmoji(normalizedName);
-  let normalizedConfidence = parsed.confidence || "low";
+  let normalizedConfidence = ["high", "medium", "low"].includes(parsed.confidence)
+    ? parsed.confidence
+    : "low";
+
+  if (isNoToolDetected(parsed)) {
+    return {
+      name: "No Tool Detected",
+      category: "General",
+      keyword: "none",
+      icon: "🔧",
+      confidence: "low",
+    };
+  }
 
   const rawText = `${normalizedName} ${normalizedCategory} ${normalizedKeyword}`.toLowerCase();
 
+  // Specialist tools first, so generic substring rules below do not collapse
+  // e.g. an insulation tester into a voltage tester or a rotary hammer into
+  // a plain hammer.
+  const specialistRules: [string[], string, string, string][] = [
+    [["insulation tester"], "Insulation Tester", "MeasuringTools", "insulation"],
+    [["cable tracer", "wire tracer"], "Cable Tracer", "DiagnosticEquipment", "tracer"],
+    [["thermal camera", "thermal imager"], "Thermal Camera", "DiagnosticEquipment", "thermal"],
+    [["crimping"], "Crimping Tool", "CableTools", "crimping"],
+    [["drain camera", "inspection camera"], "Drain Camera", "DrainageTools", "drain"],
+    [["manifold gauge", "refrigerant manifold"], "Refrigerant Manifold Gauge", "RefrigerationTools", "manifold"],
+    [["vacuum pump"], "Vacuum Pump", "RefrigerationTools", "vacuum"],
+    [["recovery machine"], "Recovery Machine", "RefrigerationTools", "recovery"],
+    [["press tool", "pressing tool"], "Press Tool", "PipeWorkingTools", "press"],
+    [["pipe cutter"], "Pipe Cutter", "PipeCuttingTools", "pipe"],
+    [["nail gun"], "Nail Gun", "PowerTools", "nail"],
+    [["biscuit joiner"], "Biscuit Joiner", "PowerTools", "biscuit"],
+    [["drywall screw gun"], "Drywall Screw Gun", "PowerTools", "drywall"],
+    [["tile cutter"], "Tile Cutter", "HandTools", "tile"],
+    [["plasma cutter"], "Plasma Cutter", "WeldingMachines", "plasma"],
+    [["welding inverter", "welder"], "Welding Inverter", "WeldingMachines", "welding"],
+    [["chainsaw", "chain saw"], "Chainsaw", "GroundsEquipment", "chainsaw"],
+    [["hedge trimmer"], "Hedge Trimmer", "GroundsEquipment", "hedge"],
+    [["leaf blower"], "Leaf Blower", "GroundsEquipment", "blower"],
+    [["laser level"], "Laser Level", "MeasuringTools", "laser"],
+    [["rotary hammer"], "Rotary Hammer", "DrillingTools", "rotary"],
+    [["core drill"], "Core Drill", "DrillingTools", "core"],
+    [["concrete mixer"], "Concrete Mixer", "MixingEquipment", "mixer"],
+    [["plate compactor", "compactor"], "Plate Compactor", "ConcreteTools", "compactor"],
+    [["generator"], "Generator", "PowerTools", "generator"],
+    [["compressor"], "Compressor", "PowerTools", "compressor"],
+    [["torque wrench"], "Torque Wrench", "HandTools", "torque"],
+    [["impact wrench"], "Impact Wrench", "PowerTools", "impact"],
+    [["diagnostic scanner", "obd scanner"], "Diagnostic Scanner", "DiagnosticEquipment", "diagnostic"],
+    [["router"], "Router", "Routers", "router"],
+    [["planer"], "Planer", "ChiselsPlanes", "planer"],
+  ];
+
+  for (const [needles, name, category, keyword] of specialistRules) {
+    if (needles.some((needle) => rawText.includes(needle))) {
+      return {
+        name,
+        category,
+        keyword,
+        icon: getToolEmoji(name),
+        confidence: normalizedConfidence,
+      };
+    }
+  }
+
   if (
-    rawText.includes("highlighter") ||
-    rawText.includes("marker") ||
-    rawText.includes("pen") ||
-    rawText.includes("voltage") ||
-    rawText.includes("tester") ||
+    rawText.includes("voltage tester") ||
     rawText.includes("phase tester") ||
     rawText.includes("electrical tester") ||
     rawText.includes("neon tester") ||
@@ -73,41 +139,35 @@ const normalizeDetectedTool = (parsed: any) => {
     normalizedKeyword = "tester";
     normalizedIcon = "📟";
     normalizedConfidence = normalizedConfidence === "high" ? "high" : "medium";
-  }
-
-  if (rawText.includes("screwdriver") && !rawText.includes("tester")) {
+  } else if (rawText.includes("screwdriver")) {
     normalizedName = "Screwdriver";
     normalizedCategory = "Screwdrivers";
     normalizedKeyword = "screwdriver";
     normalizedIcon = "🪛";
-  }
-
-  if (rawText.includes("drill")) {
+  } else if (rawText.includes("drill")) {
     normalizedName = "Drill";
     normalizedCategory = "PowerTools";
     normalizedKeyword = "drill";
     normalizedIcon = "🛠️";
-  }
-
-  if (rawText.includes("pliers")) {
+  } else if (rawText.includes("pliers")) {
     normalizedName = "Pliers";
     normalizedCategory = "HandTools";
     normalizedKeyword = "pliers";
     normalizedIcon = "🗜️";
-  }
-
-  if (rawText.includes("wrench")) {
+  } else if (rawText.includes("wrench")) {
     normalizedName = "Wrench";
     normalizedCategory = "HandTools";
     normalizedKeyword = "wrench";
     normalizedIcon = "🔧";
-  }
-
-  if (rawText.includes("hammer")) {
+  } else if (rawText.includes("hammer")) {
     normalizedName = "Hammer";
     normalizedCategory = "HandTools";
     normalizedKeyword = "hammer";
     normalizedIcon = "🔨";
+  }
+
+  if (!normalizedKeyword) {
+    normalizedKeyword = normalizedName.toLowerCase().split(/\s+/)[0] || "tool";
   }
 
   return {
@@ -120,7 +180,9 @@ const normalizeDetectedTool = (parsed: any) => {
 };
 
 export default function ScanScreen() {
+  const { t } = useTranslation();
   const [permission, requestPermission] = useCameraPermissions();
+  const [scansRemaining, setScansRemaining] = useState<number | null>(null);
   const cameraRef = useRef<any>(null);
   const tools = useToolStore((state) => state.tools || []);
 
@@ -130,6 +192,7 @@ export default function ScanScreen() {
   const [workerName, setWorkerName] = useState("");
 
   const matchingTools = useMemo(() => {
+    if (!result || isNoToolDetected(result)) return [];
     if (!result?.keyword && !result?.name) return [];
 
     const keyword = String(result.keyword || "").toLowerCase().trim();
@@ -171,7 +234,7 @@ export default function ScanScreen() {
   }
 
   const openAddTool = (assignedWorker?: string) => {
-    if (!result?.name) return;
+    if (!result?.name || isNoToolDetected(result)) return;
 
     router.push({
       pathname: "/add-tool",
@@ -237,11 +300,34 @@ export default function ScanScreen() {
       });
 
       if (error) {
+        // Edge Function error body carries a code (e.g. limit reached).
+        let code = "";
+        let remaining: number | null = null;
+        try {
+          const body = await (error as any)?.context?.clone?.().json();
+          code = body?.code || "";
+          if (typeof body?.usage?.remaining === "number") remaining = body.usage.remaining;
+        } catch {}
+        if (code === "SCANNER_LIMIT_REACHED") {
+          setScansRemaining(0);
+          Alert.alert(t("scannerLimitTitle"), t("scannerLimitMessage"));
+          return;
+        }
+        if (remaining !== null) setScansRemaining(remaining);
         Alert.alert(
           "AI scanner not available",
           "The secure scanner backend is not deployed yet, or the request failed. Please try again later."
         );
         return;
+      }
+
+      if (data?.code === "SCANNER_LIMIT_REACHED") {
+        setScansRemaining(0);
+        Alert.alert(t("scannerLimitTitle"), t("scannerLimitMessage"));
+        return;
+      }
+      if (typeof data?.usage?.remaining === "number") {
+        setScansRemaining(data.usage.remaining);
       }
 
       const text = typeof data?.text === "string" ? data.text : "";
@@ -250,14 +336,16 @@ export default function ScanScreen() {
       const parsed = data?.result || safeJsonParse(text);
 
       if (!parsed?.name) {
-        Alert.alert(
-          "Could not read AI response",
-          "The scanner responded, but the app could not parse the result."
-        );
+        Alert.alert(t("scannerNoToolTitle"), t("scannerNoToolMessage"));
         return;
       }
 
       const finalResult = normalizeDetectedTool(parsed);
+      if (isNoToolDetected(finalResult)) {
+        setResult(null);
+        Alert.alert(t("scannerNoToolTitle"), t("scannerNoToolMessage"));
+        return;
+      }
       setResult(finalResult);
     } catch (error) {
       console.error("SCAN ERROR:", error instanceof Error ? error.message : "unknown");
@@ -274,6 +362,13 @@ export default function ScanScreen() {
       <View style={styles.overlay}>
         <Text style={styles.title}>AI Tool Scanner</Text>
         <Text style={styles.subtitle}>Scan, find, add, or assign tools</Text>
+        {scansRemaining !== null ? (
+          <Text style={styles.remainingText}>
+            {scansRemaining > 0
+              ? t("scannerRemaining").replace("{remaining}", String(scansRemaining))
+              : t("scannerLimitTitle")}
+          </Text>
+        ) : null}
 
         <View style={styles.scanBox} />
 
@@ -363,9 +458,13 @@ export default function ScanScreen() {
           </ScrollView>
         ) : null}
 
-        <TouchableOpacity style={styles.scanButton} onPress={handleScan} disabled={loading}>
+        <TouchableOpacity
+          style={[styles.scanButton, scansRemaining === 0 && styles.scanButtonLocked]}
+          onPress={handleScan}
+          disabled={loading || scansRemaining === 0}
+        >
           <Text style={styles.scanButtonText}>
-            {loading ? "AI Scanning..." : "Scan Tool"}
+            {loading ? "AI Scanning..." : scansRemaining === 0 ? t("scannerLimitTitle") : "Scan Tool"}
           </Text>
         </TouchableOpacity>
 
@@ -513,6 +612,14 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   scanButtonText: { color: "white", fontSize: 18, fontWeight: "bold" },
+  scanButtonLocked: { backgroundColor: "#374151" },
+  remainingText: {
+    color: "#fbbf24",
+    fontSize: 15,
+    fontWeight: "bold",
+    textAlign: "center",
+    marginBottom: 16,
+  },
   backButton: {
     borderWidth: 1,
     borderColor: "#374151",

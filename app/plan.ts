@@ -38,8 +38,8 @@ export const PLANS: Plan[] = [
     managers: 1,
     workers: 5,
     toolLines: 200,
-    scansPerMonth: 0,
-    highlights: ["For solo / very small teams", "History + PDF proof per worker", "Email support"],
+    scansPerMonth: 200,
+    highlights: ["For solo / very small teams", "200 AI scans/month", "History + PDF proof per worker", "Email support"],
   },
   {
     id: "pro",
@@ -48,7 +48,7 @@ export const PLANS: Plan[] = [
     managers: 3,
     workers: 25,
     toolLines: 2000,
-    scansPerMonth: 300,
+    scansPerMonth: 1000,
     highlights: ["Worker invites", "AI camera scanner quota", "Warehouse + search"],
   },
   {
@@ -58,7 +58,7 @@ export const PLANS: Plan[] = [
     managers: 10,
     workers: 100,
     toolLines: 10000,
-    scansPerMonth: 1500,
+    scansPerMonth: 3000,
     highlights: ["Multiple sites", "Higher scanner quota", "Priority support"],
   },
 ];
