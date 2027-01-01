@@ -5,7 +5,7 @@ import React, { useEffect, useState } from "react";
 import { Image, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { useTranslation } from "./i18n";
 import { getCurrentCompanyId } from "./company";
-import { buildJobPhotoPath, JOB_PHOTOS_BUCKET, resolveJobPhotoUrls } from "./jobPhotos";
+import { buildJobPhotoPath, isCompanyScopedJobPhotoPath, JOB_PHOTOS_BUCKET, parseJobPhotoPath, resolveJobPhotoUrls } from "./jobPhotos";
 import { supabase } from "./supabase";
 import { showAlert } from "./utils/dialog";
 
@@ -98,6 +98,36 @@ export default function JobsScreen() {
     setTitle(""); setAddress(""); setWorker(""); setNotes(""); setPhotos([]);
   };
 
+  const deleteJob = (job: Job) => {
+    showAlert(t("deleteJob"), `${job.title}\n\n${t("deleteJobConfirm")}`, [
+      { text: t("cancel"), style: "cancel" },
+      {
+        text: t("delete"),
+        style: "destructive",
+        onPress: async () => {
+          // Cloud jobs have UUID ids; locally-created unsynced jobs use a
+          // timestamp id and only need removing from local storage.
+          if (job.id.length > 20) {
+            const { data: { user } } = await supabase.auth.getUser();
+            const companyId = user ? await getCurrentCompanyId(user.id) : null;
+            if (!user || !companyId) { showAlert(t("error"), t("deleteJobFailed")); return; }
+            const { error } = await supabase.from("jobs").delete().eq("id", job.id).eq("company_id", companyId);
+            if (error) { showAlert(t("error"), t("deleteJobFailed")); return; }
+            const photoPaths = job.photos
+              .map((photo) => parseJobPhotoPath(photo))
+              .filter((path): path is string => !!path && isCompanyScopedJobPhotoPath(path, companyId));
+            if (photoPaths.length) {
+              // Best effort: the job record is already deleted, so a storage
+              // failure must not bring the job back in the UI.
+              await supabase.storage.from(JOB_PHOTOS_BUCKET).remove(photoPaths);
+            }
+          }
+          await persist(jobs.filter((j) => j.id !== job.id));
+        },
+      },
+    ]);
+  };
+
   const addComment = async (id: string) => {
     const text = (comment[id] || "").trim(); if (!text) return;
     const next = jobs.map((j) => j.id === id ? { ...j, comments: [...j.comments, text] } : j); await persist(next); const changed = next.find((j) => j.id === id); if (changed) await cloudUpsert(changed);
@@ -134,6 +164,7 @@ export default function JobsScreen() {
             <TouchableOpacity style={styles.send} onPress={() => addComment(job.id)}><Text style={styles.sendText}>{t("send")}</Text></TouchableOpacity>
           </View>
           <TouchableOpacity style={styles.secondary} onPress={async () => { const next = jobs.map((j) => j.id === job.id ? { ...j, done: !j.done } : j); await persist(next); const changed = next.find((j) => j.id === job.id); if (changed) await cloudUpsert(changed); }}><Text style={styles.secondaryText}>{job.done ? t("reopen") : t("markDone")}</Text></TouchableOpacity>
+          <TouchableOpacity style={styles.deleteButton} onPress={() => deleteJob(job)}><Text style={styles.deleteText}>🗑️ {t("deleteJob")}</Text></TouchableOpacity>
         </View>
       ))}
       <View style={{ height: 60 }} />
@@ -153,6 +184,8 @@ const styles = StyleSheet.create({
   primaryText: { color: "white", fontSize: 19, fontWeight: "bold" },
   secondary: { borderColor: "#374151", borderWidth: 1, padding: 14, borderRadius: 14, alignItems: "center", marginTop: 10 },
   secondaryText: { color: "white", fontSize: 16, fontWeight: "bold" },
+  deleteButton: { borderColor: "#7f1d1d", backgroundColor: "#2a0f14", borderWidth: 1, padding: 14, borderRadius: 14, alignItems: "center", marginTop: 10 },
+  deleteText: { color: "#fca5a5", fontSize: 16, fontWeight: "bold" },
   photoRow: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginVertical: 6 },
   photo: { width: 86, height: 86, borderRadius: 14 },
   jobTitle: { color: "white", fontSize: 24, fontWeight: "bold", marginBottom: 6 },
