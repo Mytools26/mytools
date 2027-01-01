@@ -1,5 +1,6 @@
 import { Tabs } from "expo-router";
 import React from "react";
+import { Platform } from "react-native";
 
 import { HapticTab } from "@/components/haptic-tab";
 import { IconSymbol } from "@/components/ui/icon-symbol";
@@ -19,8 +20,8 @@ export default function TabLayout() {
         tabBarStyle: {
           backgroundColor: "#020b1f",
           borderTopColor: "#111c34",
-          height: 105,
-          paddingBottom: 35,
+          height: Platform.OS === "web" ? 68 : 105,
+          paddingBottom: Platform.OS === "web" ? 8 : 35,
           paddingTop: 8,
         },
         tabBarLabelStyle: {

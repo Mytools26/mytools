@@ -2,7 +2,6 @@ import { router, useLocalSearchParams } from "expo-router";
 import React, { useEffect, useMemo, useState } from "react";
 
 import {
-  Alert,
   ScrollView,
   StyleSheet,
   Text,
@@ -18,6 +17,7 @@ import { getCurrentCompanyId } from "./company";
 import { cloudInsertHistoryLog } from "./cloudSync";
 import { supabase } from "./supabase";
 import toolCatalog from "./toolCatalog";
+import { showAlert } from "./utils/dialog";
 
 const professions = Object.keys(toolCatalog || {});
 
@@ -224,7 +224,7 @@ export default function AddToolScreen() {
     const normalizedName = normalizeCustomName(customToolName);
 
     if (!normalizedName) {
-      Alert.alert(t("error"), "Write a custom tool name first.");
+      showAlert(t("error"), "Write a custom tool name first.");
       return;
     }
 
@@ -247,7 +247,7 @@ export default function AddToolScreen() {
     );
 
     if (toolsToSave.length === 0) {
-      Alert.alert(t("error"), "Select at least one tool with quantity");
+      showAlert(t("error"), "Select at least one tool with quantity");
       return;
     }
 
@@ -257,7 +257,7 @@ export default function AddToolScreen() {
       const { data: { user }, error: userError } = await supabase.auth.getUser();
 
       if (userError) {
-        Alert.alert(t("error"), userError.message);
+        showAlert(t("error"), userError.message);
         return;
       }
 
@@ -298,7 +298,7 @@ export default function AddToolScreen() {
           : existingQuery.eq("user_id", user.id);
         const { data: existingTools, error: existingError } = await existingQuery;
         if (existingError) {
-          Alert.alert(t("error"), existingError.message);
+          showAlert(t("error"), existingError.message);
           return;
         }
 
@@ -316,7 +316,7 @@ export default function AddToolScreen() {
               .select("*")
               .single();
             if (updateError) {
-              Alert.alert(t("error"), updateError.message);
+              showAlert(t("error"), updateError.message);
               return;
             }
             savedRows.push(updated);
@@ -343,7 +343,7 @@ export default function AddToolScreen() {
               .select("*")
               .single();
             if (insertError) {
-              Alert.alert(t("error"), insertError.message);
+              showAlert(t("error"), insertError.message);
               return;
             }
             savedRows.push(inserted);
@@ -394,7 +394,7 @@ export default function AddToolScreen() {
         localTools.forEach((tool) => addTool(tool));
       }
 
-      Alert.alert(
+      showAlert(
         t("success"),
         assignedWorker
           ? `${toolsToSave.length} tool(s) assigned to ${assignedWorker}`
@@ -410,7 +410,7 @@ export default function AddToolScreen() {
         router.replace("/(tabs)");
       }
     } catch (error) {
-      Alert.alert(t("error"), "Failed to save tools");
+      showAlert(t("error"), "Failed to save tools");
     } finally {
       setSaving(false);
     }

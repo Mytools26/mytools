@@ -2,7 +2,6 @@ import { Picker } from "@react-native-picker/picker";
 import { router, useLocalSearchParams } from "expo-router";
 import React, { useState } from "react";
 import {
-  Alert,
   ScrollView,
   StyleSheet,
   Text,
@@ -11,6 +10,7 @@ import {
 } from "react-native";
 
 import { useToolStore } from "../toolStore";
+import { showAlert } from "./utils/dialog";
 
 const professions = [
   "Electrician",
@@ -147,12 +147,12 @@ export default function EditToolScreen() {
       customToolName.trim() || `${brand} ${toolName}`;
 
     if (!finalName.trim()) {
-      Alert.alert("Error", "Enter tool name");
+      showAlert("Error", "Enter tool name");
       return;
     }
 
     if (!tool) {
-      Alert.alert("Error", "Tool not found");
+      showAlert("Error", "Tool not found");
       return;
     }
 
@@ -172,7 +172,7 @@ export default function EditToolScreen() {
       notes: tool.notes || "",
     });
 
-    Alert.alert("Success", "Tool updated");
+    showAlert("Success", "Tool updated");
 
     router.replace("/(tabs)");
   };

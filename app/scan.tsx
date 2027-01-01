@@ -1,9 +1,10 @@
 import { CameraView, useCameraPermissions } from "expo-camera";
+import * as ImagePicker from "expo-image-picker";
 import { router } from "expo-router";
 import React, { useMemo, useRef, useState } from "react";
 
 import {
-  Alert,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -15,6 +16,8 @@ import {
 import { useToolStore } from "../toolStore";
 import { useTranslation } from "./i18n";
 import { supabase } from "./supabase";
+import { showAlert } from "./utils/dialog";
+import { isTimeoutError, withTimeout } from "./utils/timeout";
 
 const getToolEmoji = (toolName: string) => {
   const name = String(toolName || "").toLowerCase();
@@ -214,6 +217,123 @@ export default function ScanScreen() {
 
   const firstMatch = matchingTools[0];
 
+
+  const scanImage = async (imageBase64: string, mediaType = "image/jpeg") => {
+    try {
+      setLoading(true);
+      setResult(null);
+      setAiResponse("");
+
+      // SECURITY: the Anthropic key must never ship in the app. The scan
+      // goes through the Supabase Edge Function "scan-tool", which holds
+      // ANTHROPIC_API_KEY as a server secret, requires auth, and enforces
+      // the per-company free-scan limit before calling Anthropic.
+      const controller = new AbortController();
+      const abortTimer = setTimeout(() => controller.abort(), 25000);
+      let invokeResult;
+      try {
+        invokeResult = await withTimeout(
+          supabase.functions.invoke("scan-tool", {
+            body: { imageBase64, mediaType },
+            signal: controller.signal,
+          }),
+          30000
+        );
+      } finally {
+        clearTimeout(abortTimer);
+      }
+      const { data, error } = invokeResult;
+
+      if (error) {
+        let code = "";
+        let remaining: number | null = null;
+        try {
+          const body = await (error as any)?.context?.clone?.().json();
+          code = body?.code || "";
+          if (typeof body?.usage?.remaining === "number") remaining = body.usage.remaining;
+        } catch {}
+        if (code === "SCANNER_LIMIT_REACHED") {
+          setScansRemaining(0);
+          showAlert(t("scannerLimitTitle"), t("scannerLimitMessage"));
+          return;
+        }
+        if (remaining !== null) setScansRemaining(remaining);
+        showAlert(
+          "AI scanner not available",
+          "The secure scanner backend is not deployed yet, or the request failed. Please try again later."
+        );
+        return;
+      }
+
+      if (data?.code === "SCANNER_LIMIT_REACHED") {
+        setScansRemaining(0);
+        showAlert(t("scannerLimitTitle"), t("scannerLimitMessage"));
+        return;
+      }
+      if (typeof data?.usage?.remaining === "number") {
+        setScansRemaining(data.usage.remaining);
+      }
+
+      const text = typeof data?.text === "string" ? data.text : "";
+      setAiResponse(text);
+      const parsed = data?.result || safeJsonParse(text);
+
+      if (!parsed?.name) {
+        showAlert(t("scannerNoToolTitle"), t("scannerNoToolMessage"));
+        return;
+      }
+
+      const finalResult = normalizeDetectedTool(parsed);
+      if (isNoToolDetected(finalResult)) {
+        setResult(null);
+        showAlert(t("scannerNoToolTitle"), t("scannerNoToolMessage"));
+        return;
+      }
+      setResult(finalResult);
+    } catch (error) {
+      console.error("SCAN ERROR:", error instanceof Error ? error.message : "unknown");
+      if (isTimeoutError(error)) {
+        showAlert(t("scannerTimeoutTitle"), t("scannerTimeoutMessage"));
+      } else {
+        showAlert("Error", "Failed to scan. Please try again.");
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleUploadPhoto = async () => {
+    try {
+      const picked = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ["images"],
+        quality: 0.7,
+        base64: true,
+      });
+      if (picked.canceled || !picked.assets?.[0]) return;
+      const asset = picked.assets[0];
+      const mime = String(asset.mimeType || "image/jpeg").toLowerCase();
+      if (mime.includes("heic") || mime.includes("heif")) {
+        showAlert("Photo format", "HEIC photos cannot be scanned in the browser. Please choose a JPG or PNG photo.");
+        return;
+      }
+      if (!asset.base64) {
+        showAlert("Photo error", "Could not read this photo. Please choose another JPG or PNG photo.");
+        return;
+      }
+      // Roughly 5 MB binary; prevents huge desktop uploads / backend timeouts.
+      if (asset.base64.length > 7_000_000) {
+        showAlert("Photo too large", "Please choose a smaller photo of the tool.");
+        return;
+      }
+      const mediaType = ["image/jpeg", "image/png", "image/webp", "image/gif"].includes(mime)
+        ? mime
+        : "image/jpeg";
+      await scanImage(asset.base64, mediaType);
+    } catch {
+      showAlert("Photo error", "Could not open this photo. Please try another JPG or PNG photo.");
+    }
+  };
+
   if (!permission) {
     return (
       <View style={styles.center}>
@@ -222,13 +342,21 @@ export default function ScanScreen() {
     );
   }
 
-  if (!permission.granted) {
+  if (!permission.granted && !result) {
     return (
       <View style={styles.center}>
         <Text style={styles.text}>Camera permission required</Text>
         <TouchableOpacity style={styles.scanButton} onPress={requestPermission}>
           <Text style={styles.scanButtonText}>Allow Camera</Text>
         </TouchableOpacity>
+        <TouchableOpacity
+          style={[styles.uploadButton, scansRemaining === 0 && styles.scanButtonLocked]}
+          onPress={handleUploadPhoto}
+          disabled={loading || scansRemaining === 0}
+        >
+          <Text style={styles.scanButtonText}>{loading ? "AI Scanning..." : "Upload Photo"}</Text>
+        </TouchableOpacity>
+        {result ? <Text style={styles.text}>{result.icon} {result.name}</Text> : null}
       </View>
     );
   }
@@ -265,7 +393,7 @@ export default function ScanScreen() {
     const cleanWorker = workerName.trim();
 
     if (!cleanWorker) {
-      Alert.alert("Worker required", "Write worker name first, e.g. Worker A or Ali.");
+      showAlert("Worker required", "Write worker name first, e.g. Worker A or Ali.");
       return;
     }
 
@@ -273,83 +401,30 @@ export default function ScanScreen() {
   };
 
   const handleScan = async () => {
+    if (loading) return;
     try {
       if (!cameraRef.current) return;
-
       setLoading(true);
-      setResult(null);
-      setAiResponse("");
-
-      const photo = await cameraRef.current.takePictureAsync({
-        quality: 0.7,
-        base64: true,
-        skipProcessing: false,
-      });
-
+      const photo: any = await withTimeout(
+        cameraRef.current.takePictureAsync({
+          quality: 0.7,
+          base64: true,
+          skipProcessing: false,
+        }),
+        15000
+      );
       if (!photo?.base64) {
-        Alert.alert("Camera error", "Could not capture image data.");
+        showAlert("Camera error", "Could not capture image data.");
         return;
       }
-
-      // SECURITY: the Anthropic key must never ship in the mobile app
-      // (EXPO_PUBLIC_* values are embedded in the bundle and extractable).
-      // The scan goes through the Supabase Edge Function "scan-tool",
-      // which holds ANTHROPIC_API_KEY as a server secret and requires auth.
-      const { data, error } = await supabase.functions.invoke("scan-tool", {
-        body: { imageBase64: photo.base64, mediaType: "image/jpeg" },
-      });
-
-      if (error) {
-        // Edge Function error body carries a code (e.g. limit reached).
-        let code = "";
-        let remaining: number | null = null;
-        try {
-          const body = await (error as any)?.context?.clone?.().json();
-          code = body?.code || "";
-          if (typeof body?.usage?.remaining === "number") remaining = body.usage.remaining;
-        } catch {}
-        if (code === "SCANNER_LIMIT_REACHED") {
-          setScansRemaining(0);
-          Alert.alert(t("scannerLimitTitle"), t("scannerLimitMessage"));
-          return;
-        }
-        if (remaining !== null) setScansRemaining(remaining);
-        Alert.alert(
-          "AI scanner not available",
-          "The secure scanner backend is not deployed yet, or the request failed. Please try again later."
-        );
-        return;
-      }
-
-      if (data?.code === "SCANNER_LIMIT_REACHED") {
-        setScansRemaining(0);
-        Alert.alert(t("scannerLimitTitle"), t("scannerLimitMessage"));
-        return;
-      }
-      if (typeof data?.usage?.remaining === "number") {
-        setScansRemaining(data.usage.remaining);
-      }
-
-      const text = typeof data?.text === "string" ? data.text : "";
-      setAiResponse(text);
-
-      const parsed = data?.result || safeJsonParse(text);
-
-      if (!parsed?.name) {
-        Alert.alert(t("scannerNoToolTitle"), t("scannerNoToolMessage"));
-        return;
-      }
-
-      const finalResult = normalizeDetectedTool(parsed);
-      if (isNoToolDetected(finalResult)) {
-        setResult(null);
-        Alert.alert(t("scannerNoToolTitle"), t("scannerNoToolMessage"));
-        return;
-      }
-      setResult(finalResult);
+      await scanImage(photo.base64, "image/jpeg");
     } catch (error) {
       console.error("SCAN ERROR:", error instanceof Error ? error.message : "unknown");
-      Alert.alert("Error", "Failed to scan. Check terminal logs.");
+      if (isTimeoutError(error)) {
+        showAlert(t("scannerTimeoutTitle"), t("scannerTimeoutMessage"));
+      } else {
+        showAlert("Error", "Failed to scan. Please try again.");
+      }
     } finally {
       setLoading(false);
     }
@@ -357,7 +432,7 @@ export default function ScanScreen() {
 
   return (
     <View style={styles.container}>
-      <CameraView ref={cameraRef} style={styles.camera} facing="back" />
+      <CameraView ref={cameraRef} style={styles.camera} facing={Platform.OS === "web" ? "front" : "back"} />
 
       <View style={styles.overlay}>
         <Text style={styles.title}>AI Tool Scanner</Text>
@@ -466,6 +541,14 @@ export default function ScanScreen() {
           <Text style={styles.scanButtonText}>
             {loading ? "AI Scanning..." : scansRemaining === 0 ? t("scannerLimitTitle") : "Scan Tool"}
           </Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={[styles.uploadButton, scansRemaining === 0 && styles.scanButtonLocked]}
+          onPress={handleUploadPhoto}
+          disabled={loading || scansRemaining === 0}
+        >
+          <Text style={styles.scanButtonText}>Upload Photo</Text>
         </TouchableOpacity>
 
         <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
@@ -613,6 +696,16 @@ const styles = StyleSheet.create({
   },
   scanButtonText: { color: "white", fontSize: 18, fontWeight: "bold" },
   scanButtonLocked: { backgroundColor: "#374151" },
+  uploadButton: {
+    backgroundColor: "#2563eb",
+    padding: 16,
+    borderRadius: 18,
+    alignItems: "center",
+    marginBottom: 12,
+    width: "100%",
+    maxWidth: 520,
+    alignSelf: "center",
+  },
   remainingText: {
     color: "#fbbf24",
     fontSize: 15,

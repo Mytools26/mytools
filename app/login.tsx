@@ -2,7 +2,6 @@ import { router } from "expo-router";
 import React, { useState } from "react";
 
 import {
-  Alert,
   StyleSheet,
   Text,
   TextInput,
@@ -12,6 +11,7 @@ import {
 
 import { friendlyError, isValidEmail } from "./errors";
 import { supabase } from "./supabase";
+import { showAlert } from "./utils/dialog";
 
 export default function LoginScreen() {
   const [email, setEmail] = useState("");
@@ -22,7 +22,7 @@ export default function LoginScreen() {
 
   const login = async () => {
     if (!isValidEmail(email) || !password) {
-      Alert.alert("Error", "Please enter a valid email and your password.");
+      showAlert("Error", "Please enter a valid email and your password.");
       return;
     }
     setBusy(true);
@@ -32,7 +32,7 @@ export default function LoginScreen() {
         password,
       });
       if (error) {
-        Alert.alert("Login Error", friendlyError(error, "Login failed. Check email and password."));
+        showAlert("Login Error", friendlyError(error, "Login failed. Check email and password."));
         return;
       }
       router.replace("/(tabs)/dashboard");
@@ -43,17 +43,17 @@ export default function LoginScreen() {
 
   const forgotPassword = async () => {
     if (!isValidEmail(email)) {
-      Alert.alert("Error", "Enter your email above first, then tap Forgot password.");
+      showAlert("Error", "Enter your email above first, then tap Forgot password.");
       return;
     }
     setBusy(true);
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase());
       if (error) {
-        Alert.alert("Error", friendlyError(error, "Could not send reset email."));
+        showAlert("Error", friendlyError(error, "Could not send reset email."));
         return;
       }
-      Alert.alert("Check your email", "If this email has an account, a password reset link is on its way.");
+      showAlert("Check your email", "If this email has an account, a password reset link is on its way.");
     } finally {
       setBusy(false);
     }
@@ -61,11 +61,11 @@ export default function LoginScreen() {
 
   const register = async () => {
     if (!isValidEmail(email) || password.length < 8) {
-      Alert.alert("Error", "Please enter a valid email and a password of at least 8 characters.");
+      showAlert("Error", "Please enter a valid email and a password of at least 8 characters.");
       return;
     }
     if (!companyName.trim()) {
-      Alert.alert("Error", "Please enter your company name.");
+      showAlert("Error", "Please enter your company name.");
       return;
     }
 
@@ -81,7 +81,7 @@ export default function LoginScreen() {
         password,
       });
       if (signUpError) {
-        Alert.alert("Register Error", friendlyError(signUpError, "Registration failed."));
+        showAlert("Register Error", friendlyError(signUpError, "Registration failed."));
         return;
       }
       let user = signUpData.session?.user ?? null;
@@ -91,7 +91,7 @@ export default function LoginScreen() {
           password,
         });
         if (loginError || !loginData.user) {
-          Alert.alert(
+          showAlert(
             "Confirm your email",
             "We sent a confirmation link to your email. Confirm it, then log in and create your company."
           );
@@ -125,7 +125,7 @@ export default function LoginScreen() {
             .select("id")
             .single();
           if (companyError || !company) {
-            Alert.alert("Company Error", friendlyError(companyError, "Company could not be created."));
+            showAlert("Company Error", friendlyError(companyError, "Company could not be created."));
             return;
           }
           companyId = company.id;
@@ -136,12 +136,12 @@ export default function LoginScreen() {
           role: "manager",
         });
         if (memberError) {
-          Alert.alert("Company Error", friendlyError(memberError, "Company membership could not be created."));
+          showAlert("Company Error", friendlyError(memberError, "Company membership could not be created."));
           return;
         }
       }
 
-      Alert.alert("Success", `Welcome! Company "${companyName.trim()}" is ready.`);
+      showAlert("Success", `Welcome! Company "${companyName.trim()}" is ready.`);
       router.replace("/(tabs)/dashboard");
     } finally {
       setBusy(false);

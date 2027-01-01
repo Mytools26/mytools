@@ -2,7 +2,6 @@ import { router } from "expo-router";
 import React, { useEffect, useState } from "react";
 
 import {
-  Alert,
   Keyboard,
   KeyboardAvoidingView,
   Modal,
@@ -21,6 +20,7 @@ import { cloudAssignTool, cloudDeleteTool, cloudReturnTool, cloudUpdateToolQuant
 import { t } from "../i18n";
 import { getCurrentCompanyId } from "../company";
 import { supabase } from "../supabase";
+import { showAlert } from "../utils/dialog";
 
 const getToolIcon = (image?: string) => {
   switch (image) {
@@ -69,7 +69,7 @@ export default function InventoryScreen() {
       } = await supabase.auth.getUser();
 
       if (userError || !user) {
-        Alert.alert(t("error"), "Please login first from Settings.");
+        showAlert(t("error"), "Please login first from Settings.");
         return;
       }
 
@@ -79,7 +79,7 @@ export default function InventoryScreen() {
       const { data, error } = await query.order("created_at", { ascending: false });
 
       if (error) {
-        Alert.alert(t("error"), error.message);
+        showAlert(t("error"), error.message);
         return;
       }
 
@@ -101,7 +101,7 @@ export default function InventoryScreen() {
 
       setTools(loadedTools);
     } catch (error) {
-      Alert.alert(t("error"), "Failed to load tools from Supabase.");
+      showAlert(t("error"), "Failed to load tools from Supabase.");
     } finally {
       setLoading(false);
     }
@@ -155,7 +155,7 @@ export default function InventoryScreen() {
     const location = assignLocation.trim() || "Warehouse";
 
     if (!worker) {
-      Alert.alert("Worker required", "Write worker name first.");
+      showAlert("Worker required", "Write worker name first.");
       return;
     }
 
@@ -170,12 +170,12 @@ export default function InventoryScreen() {
 
     // Cloud first: if Supabase rejects, local state must not diverge.
     const ok = await cloudAssignTool(selectedToolId, worker, selectedTool.quantity, location);
-    if (!ok) { Alert.alert(t("error"), "Cloud update failed. Tool was not assigned."); return; }
+    if (!ok) { showAlert(t("error"), "Cloud update failed. Tool was not assigned."); return; }
 
     updateTool(selectedToolId, updatedTool);
     setSelectedTool(updatedTool);
 
-    Alert.alert("Assigned", `${selectedTool.name} assigned to ${worker}`);
+    showAlert("Assigned", `${selectedTool.name} assigned to ${worker}`);
   };
 
   const returnSelectedTool = async () => {
@@ -191,14 +191,14 @@ export default function InventoryScreen() {
     };
 
     const ok = await cloudReturnTool(selectedToolId, selectedTool.quantity);
-    if (!ok) { Alert.alert(t("error"), "Cloud update failed. Tool was not returned."); return; }
+    if (!ok) { showAlert(t("error"), "Cloud update failed. Tool was not returned."); return; }
 
     updateTool(selectedToolId, updatedTool);
     setSelectedTool(updatedTool);
     setAssignWorker("");
     setAssignLocation("Warehouse");
 
-    Alert.alert("Returned", `${selectedTool.name} returned to Warehouse`);
+    showAlert("Returned", `${selectedTool.name} returned to Warehouse`);
   };
 
   const grouped = filteredTools.reduce((acc, tool) => {
@@ -362,7 +362,7 @@ export default function InventoryScreen() {
                       await cloudUpdateToolQuantity(selectedToolId, newQuantity);
                       setSelectedTool(updatedTool);
 
-                      Alert.alert("Saved", "Quantity updated.");
+                      showAlert("Saved", "Quantity updated.");
                     }}
                   >
                     <Text style={styles.modalButtonText}>{t("saveChanges")}</Text>
@@ -425,7 +425,7 @@ export default function InventoryScreen() {
                     onPress={() => {
                       if (!selectedToolId) return;
 
-                      Alert.alert(t("deleteTool"), `Delete ${selectedTool?.name}?`, [
+                      showAlert(t("deleteTool"), `Delete ${selectedTool?.name}?`, [
                         { text: t("cancel"), style: "cancel" },
                         {
                           text: t("delete"),

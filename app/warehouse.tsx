@@ -2,7 +2,6 @@ import { router } from "expo-router";
 import React, { useEffect, useMemo, useState } from "react";
 
 import {
-  Alert,
   ScrollView,
   StyleSheet,
   Text,
@@ -16,6 +15,7 @@ import { t, useTranslation } from "./i18n";
 import { displayCategory, displayToolName } from "./toolNames";
 import { supabase } from "./supabase";
 import toolCatalog from "./toolCatalog";
+import { showAlert } from "./utils/dialog";
 
 const professions = Object.keys(toolCatalog || {});
 
@@ -119,26 +119,26 @@ export default function WarehouseScreen() {
     const value = String(getWarehouseTotal(toolName));
     setWarehouseQuantity(toolName, value);
     const { data: { user } } = await supabase.auth.getUser();
-    if (!user) { Alert.alert(t("error"), "Please login first."); return; }
+    if (!user) { showAlert(t("error"), "Please login first."); return; }
     const { error } = await supabase.from("warehouse_stock").upsert({ user_id: user.id, tool_name: toolName, quantity: Number(value) }, { onConflict: "user_id,tool_name" });
-    if (error) { Alert.alert(t("error"), error.message); return; }
-    Alert.alert(t("saved"), `${toolName} stock updated`);
+    if (error) { showAlert(t("error"), error.message); return; }
+    showAlert(t("saved"), `${toolName} stock updated`);
   };
 
   const saveSmartTool = async () => {
     const toolName = search.trim();
-    if (!toolName) { Alert.alert(t("error"), "Enter tool name"); return; }
-    if (!quantity.trim()) { Alert.alert(t("error"), "Enter quantity"); return; }
+    if (!toolName) { showAlert(t("error"), "Enter tool name"); return; }
+    if (!quantity.trim()) { showAlert(t("error"), "Enter quantity"); return; }
     const existingTool = allTools.find((tool) => tool.name.toLowerCase() === toolName.toLowerCase());
     if (!existingTool) {
       addCustomTool({ id: `${Date.now()}-${toolName}`, name: toolName, profession, category: guessCategory(toolName), image: getAutoImage(toolName) });
     }
     setWarehouseQuantity(toolName, quantity.trim());
     const { data: { user } } = await supabase.auth.getUser();
-    if (!user) { Alert.alert(t("error"), "Please login first."); return; }
+    if (!user) { showAlert(t("error"), "Please login first."); return; }
     const { error } = await supabase.from("warehouse_stock").upsert({ user_id: user.id, tool_name: toolName, quantity: Number(quantity.trim()) }, { onConflict: "user_id,tool_name" });
-    if (error) { Alert.alert(t("error"), error.message); return; }
-    Alert.alert(t("saved"), existingTool ? `${toolName} updated` : `${toolName} added`);
+    if (error) { showAlert(t("error"), error.message); return; }
+    showAlert(t("saved"), existingTool ? `${toolName} updated` : `${toolName} added`);
     setSearch("");
     setQuantity("");
   };

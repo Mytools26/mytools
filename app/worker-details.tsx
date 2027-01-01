@@ -2,7 +2,6 @@ import { router, useLocalSearchParams } from "expo-router";
 import React, { useMemo, useState } from "react";
 
 import {
-  Alert,
   ScrollView,
   StyleSheet,
   Text,
@@ -15,6 +14,7 @@ import { useToolStore } from "../toolStore";
 import { cloudDeleteTool, cloudReturnTool, cloudUpdateToolQuantity } from "./cloudSync";
 import { t } from "./i18n";
 import { exportPdf } from "./utils/pdf";
+import { showAlert } from "./utils/dialog";
 
 const getStatusColor = (status?: string) => {
   switch (status) {
@@ -62,7 +62,7 @@ export default function WorkerDetailsScreen() {
   const missingCount = workerTools.filter((tool) => tool.status === "Missing").length;
 
   const exportWorkerPdf = async () => {
-    if (workerTools.length === 0) { Alert.alert(t("error"), "This worker has no assigned tools."); return; }
+    if (workerTools.length === 0) { showAlert(t("error"), "This worker has no assigned tools."); return; }
     const rows = workerTools.map((tool, index) => `<tr><td>${index + 1}</td><td>${tool.name}</td><td>${tool.quantity || "0"}</td><td>${tool.status || ""}</td><td>${tool.location || ""}</td></tr>`).join("");
     const html = `<html><body style="font-family: Arial; padding: 24px;"><h1>${t("appName")} - Worker Report</h1><p><strong>Worker:</strong> ${workerNameText}</p><p><strong>Location:</strong> ${location}</p><p><strong>Date:</strong> ${new Date().toLocaleString()}</p><h2>Summary</h2><table style="width: 100%; border-collapse: collapse;"><tr><td><strong>Tool Lines</strong></td><td>${workerTools.length}</td></tr><tr><td><strong>${t("totalQty")}</strong></td><td>${totalQuantity}</td></tr><tr><td><strong>${t("broken")}</strong></td><td>${brokenCount}</td></tr><tr><td><strong>${t("missing")}</strong></td><td>${missingCount}</td></tr></table><h2 style="margin-top: 30px;">Assigned Tools</h2><table style="width: 100%; border-collapse: collapse;"><tr><th style="border: 1px solid #333; padding: 8px;">#</th><th style="border: 1px solid #333; padding: 8px;">Tool</th><th style="border: 1px solid #333; padding: 8px;">${t("qty")}</th><th style="border: 1px solid #333; padding: 8px;">${t("status")}</th><th style="border: 1px solid #333; padding: 8px;">Location</th></tr>${rows}</table><div style="margin-top: 70px;"><p><strong>Worker Signature:</strong> ______________________</p><p><strong>Manager Signature:</strong> _____________________</p></div></body></html>`;
     await exportPdf(html);
@@ -70,14 +70,14 @@ export default function WorkerDetailsScreen() {
 
   const handleDelete = (toolId?: string, toolName?: string) => {
     if (!toolId) return;
-    Alert.alert(t("deleteTool"), `Delete ${toolName}?`, [
+    showAlert(t("deleteTool"), `Delete ${toolName}?`, [
       { text: t("cancel"), style: "cancel" },
       { text: t("delete"), style: "destructive", onPress: async () => { const ok = await cloudDeleteTool(toolId); if (ok) deleteTool(toolId); } },
     ]);
   };
 
   const handleReturn = (toolId: string, toolName: string) => {
-    Alert.alert(t("returnTool"), `Return ${toolName} to warehouse?`, [
+    showAlert(t("returnTool"), `Return ${toolName} to warehouse?`, [
       { text: t("cancel"), style: "cancel" },
       { text: t("return"), onPress: async () => { const ok = await cloudReturnTool(toolId); if (ok) returnTool(toolId); } },
     ]);
@@ -85,7 +85,7 @@ export default function WorkerDetailsScreen() {
 
   const handleReturnAll = () => {
     if (workerTools.length === 0) return;
-    Alert.alert(t("returnAll"), `Return all tools from ${workerNameText}?`, [
+    showAlert(t("returnAll"), `Return all tools from ${workerNameText}?`, [
       { text: t("cancel"), style: "cancel" },
       { text: t("returnAll"), onPress: async () => { for (const [index, tool] of workerTools.entries()) { const realId = tool.id || `old-tool-${index}`; const ok = await cloudReturnTool(realId, tool.quantity); if (ok) returnTool(realId); } } },
     ]);
@@ -95,11 +95,11 @@ export default function WorkerDetailsScreen() {
 
   const saveEdit = async (tool: any, realId: string) => {
     const ok = await cloudUpdateToolQuantity(realId, newQuantity);
-    if (!ok) { Alert.alert(t("error"), "Cloud update failed."); return; }
+    if (!ok) { showAlert(t("error"), "Cloud update failed."); return; }
     updateTool(realId, { ...tool, id: realId, quantity: newQuantity });
     setEditingId(null);
     setNewQuantity("");
-    Alert.alert(t("saved"), "Quantity updated");
+    showAlert(t("saved"), "Quantity updated");
   };
 
   return (

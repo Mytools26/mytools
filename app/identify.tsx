@@ -3,7 +3,6 @@ import { router } from "expo-router";
 import React, { useState } from "react";
 
 import {
-    Alert,
     Image,
     ScrollView,
     StyleSheet,
@@ -13,6 +12,7 @@ import {
 } from "react-native";
 
 import { useToolStore } from "../toolStore";
+import { showAlert } from "./utils/dialog";
 
 export default function IdentifyScreen() {
   const tools = useToolStore((state) => state.tools || []);
@@ -79,7 +79,7 @@ export default function IdentifyScreen() {
       await ImagePicker.requestCameraPermissionsAsync();
 
     if (!permission.granted) {
-      Alert.alert(
+      showAlert(
         "Permission needed",
         "Camera access required."
       );

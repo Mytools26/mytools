@@ -3,7 +3,6 @@ import React, { useEffect, useState } from "react";
 
 import {
   ActivityIndicator,
-  Alert,
   ScrollView,
   StyleSheet,
   Text,
@@ -14,6 +13,7 @@ import {
 import { useToolStore } from "../toolStore";
 import { t } from "./i18n";
 import { supabase } from "./supabase";
+import { showAlert } from "./utils/dialog";
 
 const getTypeColor = (type: string) => {
   switch (type) {
@@ -89,7 +89,7 @@ export default function History() {
   };
 
   const handleDelete = (id: string) => {
-    Alert.alert(t("delete"), "Delete this history entry?", [
+    showAlert(t("delete"), "Delete this history entry?", [
       { text: t("cancel"), style: "cancel" },
       { text: t("delete"), style: "destructive", onPress: () => deleteLog(id) },
     ]);
@@ -97,7 +97,7 @@ export default function History() {
 
   const handleClearAll = () => {
     if (allLogs.length === 0) return;
-    Alert.alert(t("history"), "Delete all history entries?", [
+    showAlert(t("history"), "Delete all history entries?", [
       { text: t("cancel"), style: "cancel" },
       { text: "Clear All", style: "destructive", onPress: clearLogs },
     ]);

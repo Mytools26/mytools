@@ -2,7 +2,6 @@ import { router } from "expo-router";
 import React, { useState } from "react";
 
 import {
-  Alert,
   ScrollView,
   StyleSheet,
   Text,
@@ -14,6 +13,7 @@ import {
 import { useToolStore } from "../../toolStore";
 import { cloudReturnTool } from "../cloudSync";
 import { useTranslation } from "../i18n";
+import { showAlert } from "../utils/dialog";
 
 export default function BorrowedScreen() {
   const tools = useToolStore((state) => state.tools || []);
@@ -45,24 +45,24 @@ export default function BorrowedScreen() {
     workerTools.filter((tool) => tool.status === "Missing").length;
 
   const handleReturnAll = (workerName: string, workerTools: typeof borrowedTools) => {
-    Alert.alert(t("returnTool"), `Return all tools from ${workerName} to warehouse?`, [
+    showAlert(t("returnTool"), `Return all tools from ${workerName} to warehouse?`, [
       { text: t("cancel"), style: "cancel" },
       { text: t("returnAll"), onPress: async () => { for (const [index, tool] of workerTools.entries()) { const realId = tool.id || `old-tool-${index}`; const ok = await cloudReturnTool(realId, tool.quantity); if (ok) returnTool(realId); } } },
     ]);
   };
 
   const deleteWorkerGroup = (workerName: string, workerTools: typeof borrowedTools) => {
-    Alert.alert(t("delete"), `Delete ${workerName} and all assigned tools?`, [
+    showAlert(t("delete"), `Delete ${workerName} and all assigned tools?`, [
       { text: t("cancel"), style: "cancel" },
       { text: t("delete"), style: "destructive", onPress: () => { workerTools.forEach((tool, index) => { const realId = tool.id || `old-tool-${index}`; deleteTool(realId); }); } },
     ]);
   };
 
   const copyGroup = (workerName: string) => {
-    if (!newWorkerName.trim()) { Alert.alert(t("error"), "Enter worker name"); return; }
+    if (!newWorkerName.trim()) { showAlert(t("error"), "Enter worker name"); return; }
     duplicateWorkerGroup(workerName, newWorkerName.trim(), newLocation.trim());
     setCopyingWorker(null); setNewWorkerName(""); setNewLocation("");
-    Alert.alert(t("success"), "Worker group copied");
+    showAlert(t("success"), "Worker group copied");
   };
 
   return (

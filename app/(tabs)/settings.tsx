@@ -1,10 +1,10 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
+import AsyncStorage from "../storage";
 import * as DocumentPicker from "expo-document-picker";
 import { router } from "expo-router";
 import React, { useEffect, useState } from "react";
 
 import {
-  Alert,
+  Platform,
   ScrollView,
   Share,
   StyleSheet,
@@ -20,6 +20,8 @@ import { Language, loadLanguage, setLanguage, useTranslation } from "../i18n";
 import { getCurrentCompanyId } from "../company";
 import { friendlyError } from "../errors";
 import { supabase } from "../supabase";
+import { showAlert } from "../utils/dialog";
+import { downloadTextFile } from "../utils/download";
 
 const SETTINGS_KEY = "my-tools-settings";
 const STORAGE_KEY = "my-tools-storage";
@@ -56,19 +58,19 @@ export default function SettingsScreen() {
 
   const saveSettings = async () => {
     await AsyncStorage.setItem(SETTINGS_KEY, JSON.stringify({ companyName, darkMode }));
-    Alert.alert(t("saved"), "Settings saved successfully.");
+    showAlert(t("saved"), "Settings saved successfully.");
   };
 
   const handleLanguageChange = async (lang: Language) => {
     await setLanguage(lang);
     setStoreLang(lang);
-    Alert.alert("✅", lang === "el" ? "Γλώσσα άλλαξε!" : lang === "de" ? "Sprache geändert!" : "Language changed!");
+    showAlert("✅", lang === "el" ? "Γλώσσα άλλαξε!" : lang === "de" ? "Sprache geändert!" : "Language changed!");
   };
 
   const handleAddWorker = async () => {
     const email = workerEmail.trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      Alert.alert(t("error"), "Enter a valid worker email.");
+      showAlert(t("error"), "Enter a valid worker email.");
       return;
     }
     setAddingWorker(true);
@@ -81,29 +83,29 @@ export default function SettingsScreen() {
         body: { email, companyId },
       });
       if (error) {
-        Alert.alert(
+        showAlert(
           "Worker invite not ready",
           "The invite backend is not available yet. Deploy the invite-worker Edge Function, then try again."
         );
         return;
       }
       if (data?.status === "already_member") {
-        Alert.alert(t("success"), `${email} is already in your company.`);
+        showAlert(t("success"), `${email} is already in your company.`);
       } else if (data?.status === "added_existing_user") {
-        Alert.alert(t("success"), `${email} was added to your company as worker.`);
+        showAlert(t("success"), `${email} was added to your company as worker.`);
       } else {
-        Alert.alert(t("success"), `Invite sent to ${email}.`);
+        showAlert(t("success"), `Invite sent to ${email}.`);
       }
       setWorkerEmail("");
     } catch (e) {
-      Alert.alert(t("error"), "Something went wrong.");
+      showAlert(t("error"), "Something went wrong.");
     } finally {
       setAddingWorker(false);
     }
   };
 
   const handleLogout = async () => {
-    Alert.alert(t("logout"), "Are you sure you want to logout?", [
+    showAlert(t("logout"), "Are you sure you want to logout?", [
       { text: t("cancel"), style: "cancel" },
       { text: t("logout"), style: "destructive", onPress: async () => { await supabase.auth.signOut(); router.replace("/login"); } },
     ]);
@@ -113,7 +115,10 @@ export default function SettingsScreen() {
     const appData = await AsyncStorage.getItem(STORAGE_KEY);
     const settingsData = await AsyncStorage.getItem(SETTINGS_KEY);
     const backup = { app: "ToolSync", version: "1.0", exportedAt: new Date().toISOString(), settings: settingsData ? JSON.parse(settingsData) : null, storage: appData ? JSON.parse(appData) : null };
-    await Share.share({ title: "ToolSync Backup", message: JSON.stringify(backup, null, 2) });
+    const json = JSON.stringify(backup, null, 2);
+    if (!downloadTextFile("toolsync-backup.json", json, "application/json")) {
+      await Share.share({ title: "ToolSync Backup", message: json });
+    }
   };
 
   // Cloud export: the real company data (inventory + history) as JSON,
@@ -122,7 +127,7 @@ export default function SettingsScreen() {
   const exportCloudData = async () => {
     try {
       const { data: { user } } = await supabase.auth.getUser();
-      if (!user) { Alert.alert(t("error"), "Please login first."); return; }
+      if (!user) { showAlert(t("error"), "Please login first."); return; }
       const companyId = await getCurrentCompanyId(user.id);
       const invQuery = supabase.from("inventory_items").select("*");
       const { data: inventory, error: invError } = companyId
@@ -138,12 +143,15 @@ export default function SettingsScreen() {
         "name,quantity,status,worker,location,notes",
         ...rows.map((r: any) => [r.name, r.quantity, r.status, r.worker ?? r.assigned_to ?? "", r.location ?? "", r.notes ?? ""].map(esc).join(",")),
       ].join("\n");
-      await Share.share({
-        title: "ToolSync Export",
-        message: JSON.stringify({ app: "ToolSync", exportedAt: new Date().toISOString(), inventory: rows, history: history ?? [], inventoryCsv: csv }, null, 2),
-      });
+      const json = JSON.stringify({ app: "ToolSync", exportedAt: new Date().toISOString(), inventory: rows, history: history ?? [], inventoryCsv: csv }, null, 2);
+      if (downloadTextFile("toolsync-export.json", json, "application/json")) {
+        // Separate real CSV file for Excel; browser may ask to allow multiple downloads.
+        window.setTimeout(() => downloadTextFile("toolsync-inventory.csv", csv, "text/csv"), 350);
+      } else {
+        await Share.share({ title: "ToolSync Export", message: json });
+      }
     } catch (e) {
-      Alert.alert(t("error"), friendlyError(e, "Export failed. Check your connection."));
+      showAlert(t("error"), friendlyError(e, "Export failed. Check your connection."));
     }
   };
 
@@ -156,22 +164,37 @@ export default function SettingsScreen() {
       const text = await response.text();
       const parsed = JSON.parse(text);
       if (!parsed || parsed.app !== "ToolSync" || (!parsed.settings && !parsed.storage)) {
-        Alert.alert(t("error"), "This is not a ToolSync backup file.");
+        showAlert(t("error"), "This is not a ToolSync backup file.");
         return;
       }
       if (parsed.settings) await AsyncStorage.setItem(SETTINGS_KEY, JSON.stringify(parsed.settings));
       if (parsed.storage) await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(parsed.storage));
-      Alert.alert("Import Complete", "Backup restored. Restart the app.");
+      showAlert("Import Complete", "Backup restored. Restart the app.");
     } catch (error) {
-      Alert.alert(t("error"), "Invalid backup file.");
+      showAlert(t("error"), "Invalid backup file.");
     }
   };
 
   const resetApp = async () => {
-    Alert.alert("Reset Application", "This deletes LOCAL data on this phone only. Company data in the cloud is not deleted. Continue?", [
-      { text: t("cancel"), style: "cancel" },
-      { text: "Reset", style: "destructive", onPress: async () => { await AsyncStorage.clear(); Alert.alert("Done", "Local app data deleted. Restart the app."); } },
-    ]);
+    const isWeb = Platform.OS === "web";
+    showAlert(
+      "Reset Application",
+      isWeb
+        ? "This deletes ToolSync data stored in this browser, including your login session. Company data in the cloud is not deleted. Continue?"
+        : "This deletes LOCAL data on this phone only. Company data in the cloud is not deleted. Continue?",
+      [
+        { text: t("cancel"), style: "cancel" },
+        {
+          text: "Reset",
+          style: "destructive",
+          onPress: async () => {
+            await AsyncStorage.clear();
+            showAlert("Done", isWeb ? "Browser data deleted. Please login again." : "Local app data deleted. Restart the app.");
+            if (isWeb) router.replace("/login");
+          },
+        },
+      ]
+    );
   };
 
   return (

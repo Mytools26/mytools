@@ -2,7 +2,6 @@ import { router, useLocalSearchParams } from "expo-router";
 import React, { useState } from "react";
 
 import {
-  Alert,
   ScrollView,
   StyleSheet,
   Text,
@@ -13,6 +12,7 @@ import {
 
 import { useToolStore } from "../toolStore";
 import { cloudAssignTool, cloudDeleteTool, cloudReturnTool, cloudUpdateToolQuantity } from "./cloudSync";
+import { showAlert } from "./utils/dialog";
 
 const getStatusColor = (status?: string) => {
   switch (status) {
@@ -98,14 +98,14 @@ export default function ItemDetailsScreen() {
 
   const handleSaveQuantity = async () => {
     const ok = await cloudUpdateToolQuantity(realId, quantity);
-    if (!ok) { Alert.alert("Error", "Cloud update failed."); return; }
+    if (!ok) { showAlert("Error", "Cloud update failed."); return; }
     updateTool(realId, {
       ...selectedTool,
       id: realId,
       quantity,
     });
 
-    Alert.alert(
+    showAlert(
       "Saved",
       "Quantity updated"
     );
@@ -113,7 +113,7 @@ export default function ItemDetailsScreen() {
 
   const handleAssign = async () => {
     if (!workerName.trim()) {
-      Alert.alert(
+      showAlert(
         "Error",
         "Enter worker name"
       );
@@ -124,7 +124,7 @@ export default function ItemDetailsScreen() {
     const qty = Number(assignQuantity);
 
     if (!qty || qty <= 0) {
-      Alert.alert(
+      showAlert(
         "Error",
         "Enter valid quantity"
       );
@@ -133,7 +133,7 @@ export default function ItemDetailsScreen() {
     }
 
     if (qty > currentQuantity) {
-      Alert.alert(
+      showAlert(
         "Error",
         "Not enough quantity available"
       );
@@ -142,7 +142,7 @@ export default function ItemDetailsScreen() {
     }
 
     const ok = await cloudAssignTool(realId, workerName.trim(), qty, selectedTool.location);
-    if (!ok) { Alert.alert("Error", "Cloud update failed. Tool was not assigned."); return; }
+    if (!ok) { showAlert("Error", "Cloud update failed. Tool was not assigned."); return; }
 
     assignTool(
       realId,
@@ -150,7 +150,7 @@ export default function ItemDetailsScreen() {
       qty
     );
 
-    Alert.alert(
+    showAlert(
       "Success",
       `${selectedTool.name} x${qty} assigned to ${workerName}`
     );
@@ -162,7 +162,7 @@ export default function ItemDetailsScreen() {
     const qty = Number(returnQuantity);
 
     if (!qty || qty <= 0) {
-      Alert.alert(
+      showAlert(
         "Error",
         "Enter valid quantity"
       );
@@ -171,7 +171,7 @@ export default function ItemDetailsScreen() {
     }
 
     if (qty > currentQuantity) {
-      Alert.alert(
+      showAlert(
         "Error",
         "Return quantity too high"
       );
@@ -179,7 +179,7 @@ export default function ItemDetailsScreen() {
       return;
     }
 
-    Alert.alert(
+    showAlert(
       "Return Tool",
       `Return ${qty}x ${selectedTool.name} to warehouse?`,
       [
@@ -193,7 +193,7 @@ export default function ItemDetailsScreen() {
 
           onPress: async () => {
             const ok = await cloudReturnTool(realId, qty);
-            if (!ok) { Alert.alert("Error", "Cloud update failed. Tool was not returned."); return; }
+            if (!ok) { showAlert("Error", "Cloud update failed. Tool was not returned."); return; }
             returnTool(realId, qty);
 
             router.replace("/(tabs)");
@@ -204,7 +204,7 @@ export default function ItemDetailsScreen() {
   };
 
   const handleDelete = () => {
-    Alert.alert(
+    showAlert(
       "Delete Tool",
       `Delete ${selectedTool.name}?`,
       [
@@ -219,7 +219,7 @@ export default function ItemDetailsScreen() {
 
           onPress: async () => {
             const ok = await cloudDeleteTool(realId);
-            if (!ok) { Alert.alert("Error", "Cloud delete failed."); return; }
+            if (!ok) { showAlert("Error", "Cloud delete failed."); return; }
             deleteTool(realId);
 
             router.replace("/(tabs)");

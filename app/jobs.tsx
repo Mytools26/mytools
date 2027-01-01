@@ -1,11 +1,13 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
+import AsyncStorage from "./storage";
 import * as ImagePicker from "expo-image-picker";
 import { router } from "expo-router";
 import React, { useEffect, useState } from "react";
-import { Alert, Image, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { Image, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { useTranslation } from "./i18n";
 import { getCurrentCompanyId } from "./company";
+import { buildJobPhotoPath, JOB_PHOTOS_BUCKET, resolveJobPhotoUrls } from "./jobPhotos";
 import { supabase } from "./supabase";
+import { showAlert } from "./utils/dialog";
 
 type Job = { id: string; title: string; address: string; worker: string; notes: string; photos: string[]; comments: string[]; done: boolean; createdAt: string };
 const KEY = "toolsync-jobs-v1";
@@ -19,6 +21,9 @@ export default function JobsScreen() {
   const [notes, setNotes] = useState("");
   const [photos, setPhotos] = useState<string[]>([]);
   const [comment, setComment] = useState<Record<string,string>>({});
+  // Stored photo value -> displayable URI (signed URL when possible, else the
+  // stored public URL / local URI). See app/jobPhotos.ts.
+  const [photoUris, setPhotoUris] = useState<Record<string,string>>({});
 
   const loadJobs = async () => {
     const raw = await AsyncStorage.getItem(KEY);
@@ -35,6 +40,14 @@ export default function JobsScreen() {
     }
   };
   useEffect(() => { loadJobs(); }, []);
+  useEffect(() => {
+    let cancelled = false;
+    const values = jobs.flatMap((j) => j.photos);
+    if (values.length) {
+      resolveJobPhotoUrls(values).then((resolved) => { if (!cancelled) setPhotoUris((prev) => ({ ...prev, ...resolved })); });
+    }
+    return () => { cancelled = true; };
+  }, [jobs]);
   const persist = async (next: Job[]) => { setJobs(next); await AsyncStorage.setItem(KEY, JSON.stringify(next)); };
   const cloudUpsert = async (job: Job) => {
     const { data: { user } } = await supabase.auth.getUser();
@@ -47,7 +60,7 @@ export default function JobsScreen() {
 
   const addPhoto = async (source: "camera" | "library") => {
     const perm = source === "camera" ? await ImagePicker.requestCameraPermissionsAsync() : await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!perm.granted) { Alert.alert("Photos", "Photo permission is needed."); return; }
+    if (!perm.granted) { showAlert("Photos", "Photo permission is needed."); return; }
     const result = source === "camera"
       ? await ImagePicker.launchCameraAsync({ mediaTypes: ImagePicker.MediaTypeOptions.Images, quality: 0.7 })
       : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ImagePicker.MediaTypeOptions.Images, quality: 0.7 });
@@ -62,16 +75,24 @@ export default function JobsScreen() {
       if (uri.startsWith("http")) { out.push(uri); continue; }
       try {
         const res = await fetch(uri); const blob = await res.blob();
-        const path = `${companyId}/${Date.now()}-${Math.random().toString(36).slice(2)}.jpg`;
-        const { error } = await supabase.storage.from("job-photos").upload(path, blob, { contentType: "image/jpeg" });
+        // Company-scoped path "<companyId>/<file>.jpg"; null means the
+        // company id is not a UUID and the object could never be authorized
+        // by the planned company-scoped storage policies, so do not upload.
+        const path = buildJobPhotoPath(companyId);
+        if (!path) { out.push(uri); continue; }
+        const { error } = await supabase.storage.from(JOB_PHOTOS_BUCKET).upload(path, blob, { contentType: "image/jpeg" });
         if (error) { out.push(uri); continue; }
-        const { data } = supabase.storage.from("job-photos").getPublicUrl(path); out.push(data.publicUrl);
+        // Still store the public URL while the bucket is public: installed
+        // app versions render jobs.photos entries directly. Display code
+        // derives the path from this URL and prefers a signed URL, so the
+        // bucket can later be made private without a data migration.
+        const { data } = supabase.storage.from(JOB_PHOTOS_BUCKET).getPublicUrl(path); out.push(data.publicUrl);
       } catch { out.push(uri); }
     }
     return out;
   };
   const createJob = async () => {
-    if (!title.trim()) { Alert.alert("Job", "Write job title first."); return; }
+    if (!title.trim()) { showAlert("Job", "Write job title first."); return; }
     const job: Job = { id: String(Date.now()), title: title.trim(), address: address.trim(), worker: worker.trim(), notes: notes.trim(), photos: await uploadPhotos(photos), comments: [], done: false, createdAt: new Date().toISOString() };
     await persist([job, ...jobs]); await cloudUpsert(job);
     setTitle(""); setAddress(""); setWorker(""); setNotes(""); setPhotos([]);
@@ -106,7 +127,7 @@ export default function JobsScreen() {
           {!!job.address && <Text style={styles.meta}>📍 {job.address}</Text>}
           {!!job.worker && <Text style={styles.meta}>👷 {job.worker}</Text>}
           {!!job.notes && <Text style={styles.notesText}>{job.notes}</Text>}
-          <View style={styles.photoRow}>{job.photos.map((uri) => <Image key={uri} source={{ uri }} style={styles.photo} />)}</View>
+          <View style={styles.photoRow}>{job.photos.map((uri) => <Image key={uri} source={{ uri: photoUris[uri] || uri }} style={styles.photo} />)}</View>
           {job.comments.map((c, i) => <Text key={i} style={styles.comment}>💬 {c}</Text>)}
           <View style={styles.commentRow}>
             <TextInput style={styles.commentInput} placeholder={t("comment")} placeholderTextColor="#888" value={comment[job.id] || ""} onChangeText={(v) => setComment((c) => ({ ...c, [job.id]: v }))} />

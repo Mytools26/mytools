@@ -3,7 +3,6 @@ import React, { useEffect, useState } from "react";
 
 import {
   ActivityIndicator,
-  Alert,
   ScrollView,
   StyleSheet,
   Text,
@@ -17,6 +16,7 @@ import { t } from "./i18n";
 import { getCurrentCompanyId } from "./company";
 import { supabase } from "./supabase";
 import { toolBelongsToWorker } from "./workerIdentity";
+import { showAlert } from "./utils/dialog";
 
 export default function WorkerViewScreen() {
   const returnTool = useToolStore((state) => state.returnTool);
@@ -52,7 +52,7 @@ export default function WorkerViewScreen() {
   };
 
   const handleReturn = (tool: any) => {
-    Alert.alert(t("returnTool"), `Return ${tool.name} to warehouse?`, [
+    showAlert(t("returnTool"), `Return ${tool.name} to warehouse?`, [
       { text: t("cancel"), style: "cancel" },
       { text: t("return"), onPress: async () => { const ok = await cloudReturnTool(tool.id, tool.quantity); if (ok) returnTool(tool.id); loadMyTools(); } },
     ]);
