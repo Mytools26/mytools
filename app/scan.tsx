@@ -186,6 +186,15 @@ export default function ScanScreen() {
   const { t } = useTranslation();
   const [permission, requestPermission] = useCameraPermissions();
   const [scansRemaining, setScansRemaining] = useState<number | null>(null);
+  const [scannerPlan, setScannerPlan] = useState<string | null>(null);
+  // Denis (creator/owner) is unlimited: backend returns plan 'owner',
+  // remaining -1. Owner must never see a countdown or a locked scanner.
+  const isOwnerUnlimited = scannerPlan === "owner" || scansRemaining === -1;
+  const scannerLocked = !isOwnerUnlimited && scansRemaining === 0;
+  const applyUsage = (usage: any) => {
+    if (typeof usage?.plan === "string") setScannerPlan(usage.plan);
+    if (typeof usage?.remaining === "number") setScansRemaining(usage.remaining);
+  };
   const cameraRef = useRef<any>(null);
   const tools = useToolStore((state) => state.tools || []);
 
@@ -246,18 +255,19 @@ export default function ScanScreen() {
 
       if (error) {
         let code = "";
-        let remaining: number | null = null;
+        let usage: any = null;
         try {
           const body = await (error as any)?.context?.clone?.().json();
           code = body?.code || "";
-          if (typeof body?.usage?.remaining === "number") remaining = body.usage.remaining;
+          usage = body?.usage || null;
         } catch {}
-        if (code === "SCANNER_LIMIT_REACHED") {
+        const ownerUsage = usage?.plan === "owner" || usage?.remaining === -1;
+        if (code === "SCANNER_LIMIT_REACHED" && !ownerUsage && !isOwnerUnlimited) {
           setScansRemaining(0);
           showAlert(t("scannerLimitTitle"), t("scannerLimitMessage"));
           return;
         }
-        if (remaining !== null) setScansRemaining(remaining);
+        applyUsage(usage);
         showAlert(
           "AI scanner not available",
           "The secure scanner backend is not deployed yet, or the request failed. Please try again later."
@@ -265,14 +275,13 @@ export default function ScanScreen() {
         return;
       }
 
-      if (data?.code === "SCANNER_LIMIT_REACHED") {
+      const ownerUsage = data?.usage?.plan === "owner" || data?.usage?.remaining === -1;
+      if (data?.code === "SCANNER_LIMIT_REACHED" && !ownerUsage && !isOwnerUnlimited) {
         setScansRemaining(0);
         showAlert(t("scannerLimitTitle"), t("scannerLimitMessage"));
         return;
       }
-      if (typeof data?.usage?.remaining === "number") {
-        setScansRemaining(data.usage.remaining);
-      }
+      applyUsage(data?.usage);
 
       const text = typeof data?.text === "string" ? data.text : "";
       setAiResponse(text);
@@ -350,9 +359,9 @@ export default function ScanScreen() {
           <Text style={styles.scanButtonText}>Allow Camera</Text>
         </TouchableOpacity>
         <TouchableOpacity
-          style={[styles.uploadButton, scansRemaining === 0 && styles.scanButtonLocked]}
+          style={[styles.uploadButton, scannerLocked && styles.scanButtonLocked]}
           onPress={handleUploadPhoto}
-          disabled={loading || scansRemaining === 0}
+          disabled={loading || scannerLocked}
         >
           <Text style={styles.scanButtonText}>{loading ? "AI Scanning..." : "Upload Photo"}</Text>
         </TouchableOpacity>
@@ -437,7 +446,9 @@ export default function ScanScreen() {
       <View style={styles.overlay}>
         <Text style={styles.title}>AI Tool Scanner</Text>
         <Text style={styles.subtitle}>Scan, find, add, or assign tools</Text>
-        {scansRemaining !== null ? (
+        {isOwnerUnlimited ? (
+          <Text style={styles.remainingText}>{t("scannerUnlimited")}</Text>
+        ) : scansRemaining !== null ? (
           <Text style={styles.remainingText}>
             {scansRemaining > 0
               ? t("scannerRemaining").replace("{remaining}", String(scansRemaining))
@@ -534,19 +545,19 @@ export default function ScanScreen() {
         ) : null}
 
         <TouchableOpacity
-          style={[styles.scanButton, scansRemaining === 0 && styles.scanButtonLocked]}
+          style={[styles.scanButton, scannerLocked && styles.scanButtonLocked]}
           onPress={handleScan}
-          disabled={loading || scansRemaining === 0}
+          disabled={loading || scannerLocked}
         >
           <Text style={styles.scanButtonText}>
-            {loading ? "AI Scanning..." : scansRemaining === 0 ? t("scannerLimitTitle") : "Scan Tool"}
+            {loading ? "AI Scanning..." : scannerLocked ? t("scannerLimitTitle") : "Scan Tool"}
           </Text>
         </TouchableOpacity>
 
         <TouchableOpacity
-          style={[styles.uploadButton, scansRemaining === 0 && styles.scanButtonLocked]}
+          style={[styles.uploadButton, scannerLocked && styles.scanButtonLocked]}
           onPress={handleUploadPhoto}
-          disabled={loading || scansRemaining === 0}
+          disabled={loading || scannerLocked}
         >
           <Text style={styles.scanButtonText}>Upload Photo</Text>
         </TouchableOpacity>

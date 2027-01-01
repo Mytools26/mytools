@@ -6,20 +6,32 @@
 -- growing company has a reason to upgrade. Prices/limits are still a draft
 -- until payment + legal setup are final.
 --
+-- Denis/creator override: plan='owner' is unlimited. claim_scanner_scan
+-- always allows it and returns remaining=-1; scans_used still counts for
+-- cost visibility. Customers stay capped (free 20, then locked).
 -- Owner override examples (run manually in SQL Editor only):
+--   insert into public.scanner_usage (company_id, plan, scan_limit)
+--   values ('<denis-company-uuid>', 'owner', 0)
+--   on conflict (company_id) do update set plan='owner', scan_limit=0, updated_at=now();
 --   update public.scanner_usage set plan='starter', scan_limit=200, scans_used=0, period_start=now() where company_id='<uuid>';
 --   update public.scanner_usage set plan='pro',     scan_limit=1000, scans_used=0, period_start=now() where company_id='<uuid>';
 --   update public.scanner_usage set scan_limit=20, scans_used=0 where company_id='<uuid>'; -- reset free allowance
 
 create table if not exists public.scanner_usage (
   company_id uuid primary key,
-  plan text not null default 'free' check (plan in ('free','starter','pro','business')),
+  plan text not null default 'free' check (plan in ('free','starter','pro','business','owner')),
   scan_limit integer not null default 20 check (scan_limit >= 0),
   scans_used integer not null default 0 check (scans_used >= 0),
   period_start timestamptz not null default now(),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+-- Existing installs: widen the plan check to include 'owner' (rerunnable).
+alter table public.scanner_usage drop constraint if exists scanner_usage_plan_check;
+alter table public.scanner_usage
+  add constraint scanner_usage_plan_check
+  check (plan in ('free','starter','pro','business','owner'));
 
 alter table public.scanner_usage enable row level security;
 -- No policies for anon/authenticated on purpose: app users must not read,
@@ -42,22 +54,28 @@ begin
   insert into public.scanner_usage (company_id) values (p_company_id)
   on conflict (company_id) do nothing;
 
-  -- Monthly reset for paid plans only.
+  -- Monthly reset for paid plans only (never free, never owner).
   update public.scanner_usage su
      set scans_used = 0, period_start = date_trunc('month', now()), updated_at = now()
    where su.company_id = p_company_id
-     and su.plan <> 'free'
+     and su.plan not in ('free', 'owner')
      and su.period_start < date_trunc('month', now());
 
+  -- Owner (Denis, the creator) is unlimited: always allowed, remaining=-1.
+  -- scans_used still increments so his own Anthropic cost stays visible.
   update public.scanner_usage su
      set scans_used = su.scans_used + 1, updated_at = now()
    where su.company_id = p_company_id
-     and su.scans_used < su.scan_limit
+     and (su.plan = 'owner' or su.scans_used < su.scan_limit)
   returning su.* into v_row;
 
   if found then
-    return query select true, v_row.scans_used, v_row.scan_limit,
-                        greatest(v_row.scan_limit - v_row.scans_used, 0), v_row.plan;
+    if v_row.plan = 'owner' then
+      return query select true, v_row.scans_used, -1, -1, v_row.plan;
+    else
+      return query select true, v_row.scans_used, v_row.scan_limit,
+                          greatest(v_row.scan_limit - v_row.scans_used, 0), v_row.plan;
+    end if;
     return;
   end if;
 
@@ -67,7 +85,8 @@ end;
 $$;
 
 -- Give one scan back when the AI provider call fails, so a provider error
--- does not burn the customer's allowance.
+-- does not burn the customer's allowance. For owner this only corrects the
+-- usage counter; it can never lock him out.
 create or replace function public.release_scanner_scan(p_company_id uuid)
 returns void
 language sql

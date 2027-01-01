@@ -7,7 +7,8 @@
 //   supabase secrets set ANTHROPIC_API_KEY=...   (new key, old exposed key revoked)
 //   supabase functions deploy scan-tool
 //
-// Usage cap: 20 free scans per company, then locked (see
+// Usage cap: plan 'owner' (Denis, creator) is unlimited, remaining=-1.
+// Customers: 20 free scans per company, then locked (see
 // supabase/scanner_usage.sql). The claim happens server-side BEFORE the
 // Anthropic call, so a locked company costs Denis nothing. Paid plans keep
 // a monthly limit (starter 200, pro 1000) so upgrading still makes sense.
@@ -181,7 +182,8 @@ Deno.serve(async (req) => {
       plan: claim.plan,
     };
 
-    if (!claim.allowed) {
+    // Owner plan is unlimited (remaining=-1) and must never be locked.
+    if (!claim.allowed && claim.plan !== "owner") {
       return Response.json(
         {
           error: "Free scanner limit reached",
@@ -228,7 +230,7 @@ Deno.serve(async (req) => {
       await admin.rpc("release_scanner_scan", { p_company_id: companyId });
       console.error("AI provider error", response.status);
       return Response.json(
-        { error: "AI provider request failed", code: "AI_PROVIDER_ERROR", providerStatus: response.status, providerError: data?.error?.message || data?.error?.type || "unknown", usage: { ...usage, used: Math.max(usage.used - 1, 0), remaining: usage.remaining + 1 } },
+        { error: "AI provider request failed", code: "AI_PROVIDER_ERROR", providerStatus: response.status, providerError: data?.error?.message || data?.error?.type || "unknown", usage: { ...usage, used: Math.max(usage.used - 1, 0), remaining: usage.plan === "owner" ? -1 : usage.remaining + 1 } },
         { status: 502, headers: corsHeaders },
       );
     }
