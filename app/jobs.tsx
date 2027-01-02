@@ -4,14 +4,14 @@ import * as Sharing from "expo-sharing";
 import * as ImagePicker from "expo-image-picker";
 import { router } from "expo-router";
 import React, { useEffect, useState } from "react";
-import { Image, ScrollView, Share, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { Image, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { useTranslation } from "./i18n";
 import { getCurrentCompanyId } from "./company";
 import { buildJobPhotoPath, isCompanyScopedJobPhotoPath, JOB_PHOTOS_BUCKET, parseJobPhotoPath, resolveJobPhotoUrls } from "./jobPhotos";
 import { supabase } from "./supabase";
 import { showAlert } from "./utils/dialog";
-import { downloadTextFile } from "./utils/download";
 import { escapeHtml, exportPdf } from "./utils/pdf";
+import * as XLSX from "xlsx";
 
 type Job = { id: string; title: string; address: string; worker: string; jobDate: string; startTime: string; endTime: string; breakMinutes: string; notes: string; photos: string[]; comments: string[]; done: boolean; createdAt: string };
 const KEY = "toolsync-jobs-v1";
@@ -154,16 +154,25 @@ export default function JobsScreen() {
     await exportPdf(`<html><head><meta charset="utf-8"><style>@page{size:A4 landscape;margin:24px}body{font-family:Arial,sans-serif;color:#111}h1{font-size:26px;margin:0 0 18px}table{width:100%;border-collapse:collapse;font-size:14px}th{background:#111827;color:white;text-align:left}th,td{border:1px solid #d1d5db;padding:10px}tr:nth-child(even) td{background:#f9fafb}h2{font-size:20px;margin:24px 0 8px}p{font-size:16px;margin:4px 0}</style></head><body><h1>${escapeHtml(t("workHours"))}</h1><table><tr><th>${escapeHtml(t("jobDate").split(" (")[0])}</th><th>${escapeHtml(t("jobWorker"))}</th><th>${escapeHtml(t("jobTitle"))}</th><th>${escapeHtml(t("jobAddress"))}</th><th>${escapeHtml(t("startTime").split(" (")[0])}</th><th>${escapeHtml(t("endTime").split(" (")[0])}</th><th>${escapeHtml(t("breakMinutes"))}</th><th>${escapeHtml(t("totalHours"))}</th></tr>${rows}</table><h2>${escapeHtml(t("totalHours"))}</h2>${totalRows}</body></html>`);
   };
   const exportHoursExcel = async () => {
-    const esc = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
-    const csv = [[t("jobDate").split(" (")[0], t("jobWorker"), t("jobTitle"), t("jobAddress"), t("startTime").split(" (")[0], t("endTime").split(" (")[0], t("breakMinutes"), t("totalHours")].map(esc).join(";"),
-      ...hourRows.map((j) => [j.jobDate, j.worker, j.title, j.address, j.startTime, j.endTime, j.breakMinutes, fmtHours(totalHours(j))].map(esc).join(";"))].join("\n");
-    if (downloadTextFile("work-hours.csv", "\ufeff" + csv, "text/csv")) return;
-    const file = new File(Paths.cache, "work-hours.csv");
+    const totals = new Map<string, number>();
+    hourRows.forEach((j) => totals.set(j.worker || "-", (totals.get(j.worker || "-") || 0) + totalHours(j)));
+    const data: (string | number)[][] = [
+      [t("jobDate").split(" (")[0], t("jobWorker"), t("jobTitle"), t("jobAddress"), t("startTime").split(" (")[0], t("endTime").split(" (")[0], t("breakMinutes"), t("totalHours")],
+      ...hourRows.map((j) => [j.jobDate, j.worker, j.title, j.address, j.startTime, j.endTime, Number(j.breakMinutes || 0) || 0, Number(totalHours(j).toFixed(2))]),
+      [],
+      [t("totalHours")],
+      ...Array.from(totals.entries()).map(([worker, hours]) => [worker, Number(hours.toFixed(2))]),
+    ];
+    const sheet = XLSX.utils.aoa_to_sheet(data);
+    sheet["!cols"] = [{ wch: 14 }, { wch: 18 }, { wch: 24 }, { wch: 24 }, { wch: 10 }, { wch: 10 }, { wch: 16 }, { wch: 14 }];
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, sheet, t("workHours"));
+    if (Platform.OS === "web") { XLSX.writeFile(workbook, "work-hours.xlsx"); return; }
+    const bytes = XLSX.write(workbook, { type: "array", bookType: "xlsx" }) as ArrayBuffer;
+    const file = new File(Paths.cache, "work-hours.xlsx");
     file.create({ overwrite: true });
-    file.write("\ufeff" + csv);
-    const uri = file.uri;
-    if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(uri, { mimeType: "text/csv", dialogTitle: t("workHours"), UTI: "public.comma-separated-values-text" });
-    else await Share.share({ title: t("workHours"), message: csv });
+    file.write(new Uint8Array(bytes));
+    if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(file.uri, { mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", dialogTitle: t("workHours"), UTI: "org.openxmlformats.spreadsheetml.sheet" });
   };
 
   return (
