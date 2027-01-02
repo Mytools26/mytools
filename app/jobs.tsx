@@ -9,7 +9,7 @@ import { buildJobPhotoPath, isCompanyScopedJobPhotoPath, JOB_PHOTOS_BUCKET, pars
 import { supabase } from "./supabase";
 import { showAlert } from "./utils/dialog";
 
-type Job = { id: string; title: string; address: string; worker: string; notes: string; photos: string[]; comments: string[]; done: boolean; createdAt: string };
+type Job = { id: string; title: string; address: string; worker: string; jobDate: string; notes: string; photos: string[]; comments: string[]; done: boolean; createdAt: string };
 const KEY = "toolsync-jobs-v1";
 
 export default function JobsScreen() {
@@ -18,6 +18,7 @@ export default function JobsScreen() {
   const [title, setTitle] = useState("");
   const [address, setAddress] = useState("");
   const [worker, setWorker] = useState("");
+  const [jobDate, setJobDate] = useState("");
   const [notes, setNotes] = useState("");
   const [photos, setPhotos] = useState<string[]>([]);
   const [comment, setComment] = useState<Record<string,string>>({});
@@ -34,7 +35,7 @@ export default function JobsScreen() {
     if (!companyId) return;
     const { data } = await supabase.from("jobs").select("*").eq("company_id", companyId).order("created_at", { ascending: false });
     if (data) {
-      const cloudJobs = data.map((j: any) => ({ id: j.id, title: j.title, address: j.address || "", worker: j.worker || "", notes: j.notes || "", photos: j.photos || [], comments: j.comments || [], done: !!j.done, createdAt: j.created_at }));
+      const cloudJobs = data.map((j: any) => ({ id: j.id, title: j.title, address: j.address || "", worker: j.worker || "", jobDate: j.job_date || "", notes: j.notes || "", photos: j.photos || [], comments: j.comments || [], done: !!j.done, createdAt: j.created_at }));
       setJobs(cloudJobs);
       await AsyncStorage.setItem(KEY, JSON.stringify(cloudJobs));
     }
@@ -54,7 +55,7 @@ export default function JobsScreen() {
     if (!user) return;
     const companyId = await getCurrentCompanyId(user.id);
     if (!companyId) return;
-    await supabase.from("jobs").upsert({ id: job.id.length > 20 ? job.id : undefined, company_id: companyId, created_by: user.id, title: job.title, address: job.address, worker: job.worker, notes: job.notes, photos: job.photos, comments: job.comments, done: job.done, updated_at: new Date().toISOString() });
+    await supabase.from("jobs").upsert({ id: job.id.length > 20 ? job.id : undefined, company_id: companyId, created_by: user.id, title: job.title, address: job.address, worker: job.worker, job_date: job.jobDate || null, notes: job.notes, photos: job.photos, comments: job.comments, done: job.done, updated_at: new Date().toISOString() });
     loadJobs();
   };
 
@@ -93,9 +94,9 @@ export default function JobsScreen() {
   };
   const createJob = async () => {
     if (!title.trim()) { showAlert("Job", "Write job title first."); return; }
-    const job: Job = { id: String(Date.now()), title: title.trim(), address: address.trim(), worker: worker.trim(), notes: notes.trim(), photos: await uploadPhotos(photos), comments: [], done: false, createdAt: new Date().toISOString() };
+    const job: Job = { id: String(Date.now()), title: title.trim(), address: address.trim(), worker: worker.trim(), jobDate: jobDate.trim(), notes: notes.trim(), photos: await uploadPhotos(photos), comments: [], done: false, createdAt: new Date().toISOString() };
     await persist([job, ...jobs]); await cloudUpsert(job);
-    setTitle(""); setAddress(""); setWorker(""); setNotes(""); setPhotos([]);
+    setTitle(""); setAddress(""); setWorker(""); setJobDate(""); setNotes(""); setPhotos([]);
   };
 
   const deleteJob = (job: Job) => {
@@ -144,6 +145,7 @@ export default function JobsScreen() {
         <TextInput style={styles.input} placeholder={t("jobTitle")} placeholderTextColor="#888" value={title} onChangeText={setTitle} />
         <TextInput style={styles.input} placeholder={t("jobAddress")} placeholderTextColor="#888" value={address} onChangeText={setAddress} />
         <TextInput style={styles.input} placeholder={t("jobWorker")} placeholderTextColor="#888" value={worker} onChangeText={setWorker} />
+        <TextInput style={styles.input} placeholder={t("jobDate")} placeholderTextColor="#888" value={jobDate} onChangeText={setJobDate} keyboardType="numbers-and-punctuation" />
         <TextInput style={[styles.input, styles.notes]} placeholder={t("jobNotes")} placeholderTextColor="#888" value={notes} onChangeText={setNotes} multiline />
         <View style={styles.photoRow}>{photos.map((uri) => <Image key={uri} source={{ uri }} style={styles.photo} />)}</View>
         <TouchableOpacity style={styles.secondary} onPress={() => addPhoto("camera")}><Text style={styles.secondaryText}>📷 {t("takePhoto")}</Text></TouchableOpacity>
@@ -156,6 +158,7 @@ export default function JobsScreen() {
           <Text style={styles.jobTitle}>{job.done ? "✅ " : ""}{job.title}</Text>
           {!!job.address && <Text style={styles.meta}>📍 {job.address}</Text>}
           {!!job.worker && <Text style={styles.meta}>👷 {job.worker}</Text>}
+          {!!job.jobDate && <Text style={styles.meta}>📅 {job.jobDate}</Text>}
           {!!job.notes && <Text style={styles.notesText}>{job.notes}</Text>}
           <View style={styles.photoRow}>{job.photos.map((uri) => <Image key={uri} source={{ uri: photoUris[uri] || uri }} style={styles.photo} />)}</View>
           {job.comments.map((c, i) => <Text key={i} style={styles.comment}>💬 {c}</Text>)}

@@ -5,6 +5,7 @@ create table if not exists public.jobs (
   title text not null,
   address text default '',
   worker text default '',
+  job_date text default '',
   notes text default '',
   photos text[] default '{}',
   comments jsonb default '[]'::jsonb,
@@ -18,3 +19,5 @@ create policy "Company members can access jobs" on public.jobs
 for all to authenticated
 using (exists (select 1 from public.company_members cm where cm.company_id = jobs.company_id and cm.user_id = auth.uid()))
 with check (exists (select 1 from public.company_members cm where cm.company_id = jobs.company_id and cm.user_id = auth.uid()));
+
+alter table public.jobs add column if not exists job_date text default '';
