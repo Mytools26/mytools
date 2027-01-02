@@ -6,6 +6,9 @@ create table if not exists public.jobs (
   address text default '',
   worker text default '',
   job_date text default '',
+  start_time text default '',
+  end_time text default '',
+  break_minutes integer default 0,
   notes text default '',
   photos text[] default '{}',
   comments jsonb default '[]'::jsonb,
@@ -21,3 +24,6 @@ using (exists (select 1 from public.company_members cm where cm.company_id = job
 with check (exists (select 1 from public.company_members cm where cm.company_id = jobs.company_id and cm.user_id = auth.uid()));
 
 alter table public.jobs add column if not exists job_date text default '';
+alter table public.jobs add column if not exists start_time text default '';
+alter table public.jobs add column if not exists end_time text default '';
+alter table public.jobs add column if not exists break_minutes integer default 0;
