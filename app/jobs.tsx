@@ -1,4 +1,6 @@
 import AsyncStorage from "./storage";
+import { File, Paths } from "expo-file-system";
+import * as Sharing from "expo-sharing";
 import * as ImagePicker from "expo-image-picker";
 import { router } from "expo-router";
 import React, { useEffect, useState } from "react";
@@ -153,9 +155,15 @@ export default function JobsScreen() {
   };
   const exportHoursExcel = async () => {
     const esc = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
-    const csv = [[t("jobDate"), t("jobWorker"), t("jobTitle"), t("jobAddress"), t("startTime"), t("endTime"), t("breakMinutes"), t("totalHours")].map(esc).join(";"),
+    const csv = [[t("jobDate").split(" (")[0], t("jobWorker"), t("jobTitle"), t("jobAddress"), t("startTime").split(" (")[0], t("endTime").split(" (")[0], t("breakMinutes"), t("totalHours")].map(esc).join(";"),
       ...hourRows.map((j) => [j.jobDate, j.worker, j.title, j.address, j.startTime, j.endTime, j.breakMinutes, fmtHours(totalHours(j))].map(esc).join(";"))].join("\n");
-    if (!downloadTextFile("work-hours.csv", csv, "text/csv")) await Share.share({ title: t("workHours"), message: csv });
+    if (downloadTextFile("work-hours.csv", "\ufeff" + csv, "text/csv")) return;
+    const file = new File(Paths.cache, "work-hours.csv");
+    file.create({ overwrite: true });
+    file.write("\ufeff" + csv);
+    const uri = file.uri;
+    if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(uri, { mimeType: "text/csv", dialogTitle: t("workHours"), UTI: "public.comma-separated-values-text" });
+    else await Share.share({ title: t("workHours"), message: csv });
   };
 
   return (
