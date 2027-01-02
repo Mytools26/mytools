@@ -1,4 +1,6 @@
 import React from "react";
+import { getLanguage, t } from "./i18n";
+import { displayCategory } from "./toolNames";
 
 import {
     ScrollView,
@@ -10,17 +12,17 @@ import {
 export default function WorkersScreen() {
   return (
     <ScrollView style={styles.container}>
-      <Text style={styles.title}>Workers</Text>
+      <Text style={styles.title}>{t("workers")}</Text>
 
       <Text style={styles.subtitle}>
-        Company employees
+        {t("workers")}
       </Text>
 
       <View style={styles.card}>
         <Text style={styles.workerName}>Example Worker</Text>
 
         <Text style={styles.text}>
-          Profession: Electrician
+          {t("profession")}: {displayCategory("Electrician", getLanguage())}
         </Text>
 
         <Text style={styles.text}>

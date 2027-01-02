@@ -441,7 +441,7 @@ export default function AddToolScreen() {
 
     return (
       <View style={styles.prefillCard}>
-        <Text style={styles.prefillLabel}>AI detected tool</Text>
+        <Text style={styles.prefillLabel}>{t("aiDetectedTool")}</Text>
 
         <View style={styles.prefillRow}>
           <Text style={styles.prefillIcon}>{getToolIcon(prefillToolName)}</Text>
@@ -472,7 +472,7 @@ export default function AddToolScreen() {
 
       {prefillWorkerName ? (
         <View style={styles.workerNotice}>
-          <Text style={styles.workerNoticeTitle}>Adding tools to</Text>
+          <Text style={styles.workerNoticeTitle}>{t("addingToolsTo")}</Text>
           <Text style={styles.workerNoticeName}>{prefillWorkerName}</Text>
         </View>
       ) : null}
@@ -497,7 +497,7 @@ export default function AddToolScreen() {
         onChangeText={setLocation}
       />
 
-      <Text style={styles.label}>🔧 Profession</Text>
+      <Text style={styles.label}>🔧 {t("profession")}</Text>
       {renderOptions(professions, profession, selectProfession)}
 
       {!prefillToolName ? (
@@ -534,7 +534,7 @@ export default function AddToolScreen() {
             />
 
             <TouchableOpacity style={styles.customButton} onPress={addCustomToolToSelection}>
-              <Text style={styles.customButtonText}>Add Custom Tool</Text>
+              <Text style={styles.customButtonText}>{t("addCustomTool")}</Text>
             </TouchableOpacity>
           </View>
 
@@ -589,7 +589,7 @@ export default function AddToolScreen() {
 
       {Object.keys(selectedTools).length > 0 ? (
         <View style={styles.selectedCard}>
-          <Text style={styles.selectedTitle}>Selected Tools</Text>
+          <Text style={styles.selectedTitle}>{t("selectedTools")}</Text>
           {Object.entries(selectedTools).map(([toolName, qty]) => (
             <View key={toolName} style={styles.selectedRow}>
               <Text style={styles.selectedText}>

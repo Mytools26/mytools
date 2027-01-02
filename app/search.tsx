@@ -14,6 +14,8 @@ import {
 import { useToolStore } from "../toolStore";
 import { getCurrentCompanyId } from "./company";
 import { supabase } from "./supabase";
+import { getLanguage, t } from "./i18n";
+import { displayCategory, displayToolName } from "./toolNames";
 
 const getStatusColor = (status?: string) => {
   switch (status) {
@@ -110,7 +112,7 @@ export default function GlobalSearchScreen() {
 
   return (
     <ScrollView style={styles.container}>
-      <Text style={styles.title}>Search</Text>
+      <Text style={styles.title}>{t("search")}</Text>
       <Text style={styles.subtitle}>Find tools, workers and locations</Text>
 
       <TextInput
@@ -128,7 +130,7 @@ export default function GlobalSearchScreen() {
 
       {!search.trim() ? (
         <View style={styles.emptyBox}>
-          <Text style={styles.emptyTitle}>Start typing</Text>
+          <Text style={styles.emptyTitle}>{t("startTyping")}</Text>
           <Text style={styles.emptyText}>
             Search by tool name, worker, location or status.
           </Text>
@@ -139,17 +141,17 @@ export default function GlobalSearchScreen() {
           <View style={styles.summaryRow}>
             <View style={styles.summaryBox}>
               <Text style={styles.summaryNumber}>{allResults.length}</Text>
-              <Text style={styles.summaryLabel}>Tools</Text>
+              <Text style={styles.summaryLabel}>{t("tools")}</Text>
             </View>
             <View style={styles.summaryBox}>
               <Text style={styles.summaryNumber}>{workerResults.length}</Text>
-              <Text style={styles.summaryLabel}>Workers</Text>
+              <Text style={styles.summaryLabel}>{t("workers")}</Text>
             </View>
           </View>
 
           {allResults.length === 0 && workerResults.length === 0 && !loading && (
             <View style={styles.emptyBox}>
-              <Text style={styles.emptyTitle}>No results</Text>
+              <Text style={styles.emptyTitle}>{t("noResults")}</Text>
               <Text style={styles.emptyText}>
                 Nothing found for {search}.
               </Text>
@@ -159,7 +161,7 @@ export default function GlobalSearchScreen() {
           {/* Tools */}
           {allResults.length > 0 && (
             <>
-              <Text style={styles.sectionTitle}>Tools</Text>
+              <Text style={styles.sectionTitle}>{t("tools")}</Text>
               {allResults.map((tool, index) => {
                 const realId = tool.id || `tool-${index}`;
                 return (
@@ -181,7 +183,7 @@ export default function GlobalSearchScreen() {
                           {(tool.borrowedBy || tool.holder || "Warehouse") + " · " + (tool.location || "No location")}
                         </Text>
                         <Text style={styles.text}>
-                          {tool.profession} · Qty: {tool.quantity}
+                          {displayCategory(tool.profession || "", getLanguage())} · {t("qty")}: {tool.quantity}
                         </Text>
                       </View>
                       <View style={[styles.statusBadge, { backgroundColor: getStatusColor(tool.status) }]}>
@@ -200,7 +202,7 @@ export default function GlobalSearchScreen() {
           {/* Workers */}
           {workerResults.length > 0 && (
             <>
-              <Text style={styles.sectionTitle}>Workers</Text>
+              <Text style={styles.sectionTitle}>{t("workers")}</Text>
               {workerResults.map((workerName) => {
                 const workerTools = tools.filter(
                   (t) => t.borrowedBy === workerName || t.holder === workerName

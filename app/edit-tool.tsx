@@ -11,6 +11,8 @@ import {
 
 import { useToolStore } from "../toolStore";
 import { showAlert } from "./utils/dialog";
+import { getLanguage, t } from "./i18n";
+import { displayCategory } from "./toolNames";
 
 const professions = [
   "Electrician",
@@ -192,7 +194,7 @@ export default function EditToolScreen() {
       />
 
       <Text style={styles.label}>
-        Profession
+        {t("profession")}
       </Text>
 
       <Picker
@@ -203,7 +205,7 @@ export default function EditToolScreen() {
         {professions.map((item) => (
           <Picker.Item
             key={item}
-            label={item}
+            label={displayCategory(item, getLanguage())}
             value={item}
           />
         ))}
@@ -221,7 +223,7 @@ export default function EditToolScreen() {
         {categories.map((item) => (
           <Picker.Item
             key={item}
-            label={item}
+            label={displayCategory(item, getLanguage())}
             value={item}
           />
         ))}
@@ -239,7 +241,7 @@ export default function EditToolScreen() {
         {brands.map((item) => (
           <Picker.Item
             key={item}
-            label={item}
+            label={displayCategory(item, getLanguage())}
             value={item}
           />
         ))}
@@ -257,7 +259,7 @@ export default function EditToolScreen() {
         {toolSuggestions.map((item) => (
           <Picker.Item
             key={item}
-            label={item}
+            label={displayCategory(item, getLanguage())}
             value={item}
           />
         ))}
@@ -283,7 +285,7 @@ export default function EditToolScreen() {
         {statuses.map((item) => (
           <Picker.Item
             key={item}
-            label={item}
+            label={displayCategory(item, getLanguage())}
             value={item}
           />
         ))}

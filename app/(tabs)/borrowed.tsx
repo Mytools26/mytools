@@ -102,10 +102,10 @@ export default function BorrowedScreen() {
                     <Text style={styles.workerName}>{workerName}</Text>
                     <Text style={styles.locationText}>📍 {location}</Text>
                   </View>
-                  <View style={styles.badge}><Text style={styles.badgeText}>OPEN</Text></View>
+                  <View style={styles.badge}><Text style={styles.badgeText}>{t("open")}</Text></View>
                 </View>
                 <View style={styles.statsRow}>
-                  <View style={styles.smallStat}><Text style={styles.smallStatNumber}>{workerTools.length}</Text><Text style={styles.smallStatLabel}>Lines</Text></View>
+                  <View style={styles.smallStat}><Text style={styles.smallStatNumber}>{workerTools.length}</Text><Text style={styles.smallStatLabel}>{t("lines")}</Text></View>
                   <View style={styles.smallStat}><Text style={styles.smallStatNumber}>{totalQuantity}</Text><Text style={styles.smallStatLabel}>{t("qty")}</Text></View>
                   <View style={styles.smallStat}><Text style={styles.problemNumber}>{brokenCount}</Text><Text style={styles.smallStatLabel}>{t("broken")}</Text></View>
                   <View style={styles.smallStat}><Text style={styles.warningNumber}>{missingCount}</Text><Text style={styles.smallStatLabel}>{t("missing")}</Text></View>

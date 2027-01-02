@@ -13,6 +13,8 @@ import {
 import { useToolStore } from "../toolStore";
 import { cloudAssignTool, cloudDeleteTool, cloudReturnTool, cloudUpdateToolQuantity } from "./cloudSync";
 import { showAlert } from "./utils/dialog";
+import { getLanguage, t } from "./i18n";
+import { displayCategory } from "./toolNames";
 
 const getStatusColor = (status?: string) => {
   switch (status) {
@@ -292,8 +294,8 @@ export default function ItemDetailsScreen() {
         </Text>
 
         <Text style={styles.meta}>
-          Profession:{" "}
-          {selectedTool.profession ||
+          {t("profession")}:{" "}
+          {displayCategory(selectedTool.profession || "", getLanguage()) ||
             "Not set"}
         </Text>
 

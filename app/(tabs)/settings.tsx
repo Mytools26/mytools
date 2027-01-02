@@ -226,7 +226,7 @@ export default function SettingsScreen() {
         <View style={styles.switchRow}>
           <View style={{ flex: 1 }}>
             <Text style={styles.label}>{t("darkMode")}</Text>
-            <Text style={styles.hint}>Saved for the future theme system</Text>
+            <Text style={styles.hint}>{t("themeHint")}</Text>
           </View>
           <Switch value={darkMode} onValueChange={setDarkMode} />
         </View>
@@ -242,10 +242,10 @@ export default function SettingsScreen() {
       </View>
 
       <View style={styles.card}>
-        <Text style={styles.label}>💳 ToolSync Plan</Text>
-        <Text style={styles.hint}>Trial and pricing. Billing is not active yet — pilot companies are set up personally.</Text>
+        <Text style={styles.label}>💳 ToolSync {t("plan")}</Text>
+        <Text style={styles.hint}>{t("planHint")}</Text>
         <TouchableOpacity style={styles.exportButton} onPress={() => router.push("/paywall")}>
-          <Text style={styles.buttonText}>View Plans</Text>
+          <Text style={styles.buttonText}>{t("viewPlans")}</Text>
         </TouchableOpacity>
       </View>
 
@@ -264,7 +264,7 @@ export default function SettingsScreen() {
           <Text style={styles.buttonText}>{t("exportBackup")}</Text>
         </TouchableOpacity>
         <TouchableOpacity style={styles.importButton} onPress={exportCloudData}>
-          <Text style={styles.buttonText}>Export Company Data (Cloud)</Text>
+          <Text style={styles.buttonText}>{t("exportCompanyData")}</Text>
         </TouchableOpacity>
         <TouchableOpacity style={styles.importButton} onPress={importBackup}>
           <Text style={styles.buttonText}>{t("importBackup")}</Text>

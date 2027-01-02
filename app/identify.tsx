@@ -13,6 +13,8 @@ import {
 
 import { useToolStore } from "../toolStore";
 import { showAlert } from "./utils/dialog";
+import { getLanguage } from "./i18n";
+import { displayCategory, displayToolName } from "./toolNames";
 
 export default function IdentifyScreen() {
   const tools = useToolStore((state) => state.tools || []);
@@ -183,7 +185,7 @@ export default function IdentifyScreen() {
               </Text>
 
               <Text style={styles.toolMeta}>
-                {tool.profession}
+                {displayCategory(tool.profession || "", getLanguage())}
               </Text>
             </TouchableOpacity>
           ))}

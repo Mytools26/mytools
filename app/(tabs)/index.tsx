@@ -17,7 +17,8 @@ import {
 
 import { useToolStore } from "../../toolStore";
 import { cloudAssignTool, cloudDeleteTool, cloudReturnTool, cloudUpdateToolQuantity, cloudUpdateToolStatus } from "../cloudSync";
-import { t } from "../i18n";
+import { getLanguage, t } from "../i18n";
+import { displayCategory, displayToolName } from "../toolNames";
 import { getCurrentCompanyId } from "../company";
 import { supabase } from "../supabase";
 import { showAlert } from "../utils/dialog";
@@ -236,7 +237,7 @@ export default function InventoryScreen() {
 
           {search ? (
             <TouchableOpacity style={styles.clearButton} onPress={() => setSearch("")}>
-              <Text style={styles.clearButtonText}>Clear search</Text>
+              <Text style={styles.clearButtonText}>{t("clearSearch")}</Text>
             </TouchableOpacity>
           ) : null}
         </View>
@@ -262,7 +263,7 @@ export default function InventoryScreen() {
         ) : (
           Object.entries(grouped).map(([profession, categories]) => (
             <View key={profession} style={styles.card}>
-              <Text style={styles.profession}>{profession}</Text>
+              <Text style={styles.profession}>{displayCategory(profession, getLanguage())}</Text>
 
               {Object.entries(categories).map(([category, brands]) => (
                 <View key={category} style={styles.section}>
@@ -387,11 +388,11 @@ export default function InventoryScreen() {
                   />
 
                   <TouchableOpacity style={styles.assignModalButton} onPress={assignSelectedTool}>
-                    <Text style={styles.modalButtonText}>Assign to Worker</Text>
+                    <Text style={styles.modalButtonText}>{t("assignToWorker")}</Text>
                   </TouchableOpacity>
 
                   <TouchableOpacity style={styles.returnModalButton} onPress={returnSelectedTool}>
-                    <Text style={styles.modalButtonText}>Return to Warehouse</Text>
+                    <Text style={styles.modalButtonText}>{t("returnToWarehouse")}</Text>
                   </TouchableOpacity>
 
                   <Text style={styles.modalLabel}>{t("status")}</Text>
